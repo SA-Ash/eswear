@@ -59,7 +59,6 @@ export const STYLES: Style[] = [
   },
 ];
 
-export const RATING = { score: 4.8, count: 1284 };
 
 export function getStyle(slug: string) {
   return STYLES.find((s) => s.slug === slug);

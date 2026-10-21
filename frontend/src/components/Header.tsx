@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import GuestMenu from "./GuestMenu";
 import Logo from "./Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { initials, useCart, useProfile, useWishlist } from "@/lib/store";
+import { initials, useCart, useProfile, useSignedIn, useWishlist } from "@/lib/store";
 
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
   { href: "/science", label: "Technology" },
-  { href: "/#reviews", label: "Reviews" },
+  { href: "/reviews", label: "Reviews" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
@@ -71,6 +72,7 @@ export default function Header() {
   const { count } = useCart();
   const wishlist = useWishlist();
   const profile = useProfile();
+  const signedIn = useSignedIn();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -130,7 +132,7 @@ export default function Header() {
           </svg>
         </button>
 
-        <Logo className="text-[24px]" />
+        <Logo preload className="h-7 sm:h-[30px]" />
 
         <div className="flex items-center justify-end gap-4 text-ink/80 lg:gap-5">
           <div className="hidden w-[210px] xl:block">{searchField}</div>
@@ -145,32 +147,43 @@ export default function Header() {
               <path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
             </svg>
           </IconLink>
-          <Link
-            href="/account"
-            aria-label="Account"
-            className={`flex items-center gap-2 rounded-full border p-0.5 transition-colors sm:pr-3.5 ${
-              pathname.startsWith("/account") ? "border-ink" : "border-line hover:border-ink"
-            }`}
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[10px] font-medium text-white">
-              {initials(profile)}
-            </span>
-            <span className="hidden text-xs text-ink sm:inline">{profile.firstName}</span>
-          </Link>
+          {signedIn ? (
+            <Link
+              href="/account"
+              aria-label="Account"
+              className={`flex items-center gap-2 rounded-full border p-0.5 transition-colors sm:pr-3.5 ${
+                pathname.startsWith("/account") ? "border-ink" : "border-line hover:border-ink"
+              }`}
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[10px] font-medium text-white">
+                {initials(profile)}
+              </span>
+              <span className="hidden text-xs text-ink sm:inline">{profile.firstName}</span>
+            </Link>
+          ) : (
+            <GuestMenu />
+          )}
         </div>
       </div>
 
       {open && (
-        <nav className="flex flex-col gap-4 border-t border-line px-6 py-5 text-sm lg:hidden">
-          {searchField}
-          {NAV.map((n) => (
-            <Link key={n.label} href={n.href} onClick={() => setOpen(false)}>
+        <nav className="flex flex-col items-start gap-4 border-t border-line px-6 py-5 text-sm text-ink/70 lg:hidden">
+          {/* Tablet already has the search row below the header; only phones need it here. */}
+          <div className="w-full md:hidden">{searchField}</div>
+          {/* Same treatment as the desktop nav: current page dark + underlined, smooth underline on hover. */}
+          {[...NAV, { href: "/account", label: "Account" }].map((n) => (
+            <Link
+              key={n.label}
+              href={n.href}
+              onClick={() => setOpen(false)}
+              aria-current={
+                (n.href === "/account" ? pathname.startsWith("/account") : isActive(n.href)) ? "page" : undefined
+              }
+              className="nav-link"
+            >
               {n.label}
             </Link>
           ))}
-          <Link href="/account" onClick={() => setOpen(false)}>
-            Account
-          </Link>
         </nav>
       )}
       <div className="hidden border-t border-line px-6 py-3 md:block md:px-14 xl:hidden">{searchField}</div>

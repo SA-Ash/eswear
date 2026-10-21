@@ -13,7 +13,6 @@
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-instrument-serif);
   --font-mono: var(--font-plex-mono);
-  --font-logo: var(--font-schibsted);
 }
 
 @theme {

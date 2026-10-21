@@ -13,7 +13,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const style = getStyle((await params).slug);
-  return { title: style ? `${style.name} — Eswear` : "Not found — Eswear" };
+  return { title: style ? `${style.name} | Eswear` : "Not found | Eswear" };
 }
 
 export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {

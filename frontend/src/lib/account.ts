@@ -77,9 +77,13 @@ export const REFILL_FREQUENCIES = [2, 3, 4, 6];
 
 export const DRAWER = {
   pairsOwned: 9,
-  savedOnPlan: 1350,
+  savedOnPlan: 2250,
   worn: 3,
 };
+
+// Plan history for the Refill Plan page.
+export const PLAN_SINCE = "Aug 2025";
+export const PLAN_BOXES_DELIVERED = 4;
 
 /* ---------- Orders ---------- */
 

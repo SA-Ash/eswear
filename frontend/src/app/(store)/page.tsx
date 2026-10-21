@@ -2,6 +2,7 @@ import Link from "next/link";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import CardActions from "@/components/CardActions";
 import ProductCard from "@/components/ProductCard";
+import ReviewsSection from "@/components/ReviewsSection";
 import { BASE_PRICE, COLORS, SALE, SALE_PRICE, formatPrice, photoFor } from "@/lib/catalog";
 
 const STATS = [
@@ -108,14 +109,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Testimonial */}
-      <section id="reviews" className="scroll-mt-20 px-6 py-32 text-center md:px-14">
-        <blockquote className="mx-auto max-w-3xl font-serif text-[clamp(1.75rem,3.2vw,2.75rem)] leading-tight">
-          “I didn&apos;t expect to notice anything except the fit. The fit is
-          why I reordered.”
-        </blockquote>
-        <p className="mt-8 text-xs text-muted">Daniel R., Refill Plan member</p>
-      </section>
+      <ReviewsSection />
     </>
   );
 }

@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef } from "react";
-import { useProfile } from "@/lib/store";
+import { signOut, useProfile } from "@/lib/store";
 
 const MENU: { label: string; href?: string }[] = [
   { label: "Overview", href: "/account" },
   { label: "Profile", href: "/account/profile" },
   { label: "Refill Plan", href: "/account/refill" },
   { label: "Order history", href: "/account/orders" },
-  { label: "Wishlist", href: "/wishlist" },
+  { label: "Wishlist", href: "/account/wishlist" },
   { label: "Exposure tips", href: "/account/tips" },
   { label: "Addresses", href: "/account/addresses" },
   { label: "Payment", href: "/account/payment" },
@@ -22,9 +22,10 @@ export default function AccountNav() {
   const profile = useProfile();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  function signOut() {
+  function handleSignOut() {
     // Close before navigating: the layout stays mounted (hidden) after we leave.
     dialogRef.current?.close();
+    signOut();
     router.push("/");
   }
 
@@ -37,7 +38,7 @@ export default function AccountNav() {
             <span key={m.label} title="Coming soon" className="cursor-default py-2 text-muted md:pl-4">
               {m.label}
             </span>
-          ) : m.href === pathname ? (
+          ) : m.href === pathname || (m.href !== "/account" && pathname.startsWith(`${m.href}/`)) ? (
             <span key={m.label} aria-current="page" className="border-ink py-2 text-ink md:border-l md:pl-4">
               {m.label}
             </span>
@@ -90,7 +91,7 @@ export default function AccountNav() {
             >
               Cancel
             </button>
-            <button type="button" onClick={signOut} className="bg-ink py-3.5 text-white hover:bg-ink/85">
+            <button type="button" onClick={handleSignOut} className="bg-ink py-3.5 text-white hover:bg-ink/85">
               Sign out
             </button>
           </div>

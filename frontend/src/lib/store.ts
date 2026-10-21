@@ -187,6 +187,10 @@ export type RefillPlan = {
   everyMonths: number;
   // Set when the customer ships a box early with "Ship now".
   shipment?: { orderId: string; shippedOn: string; arrivesFrom: string; arrivesTo: string };
+  status?: "active" | "paused" | "cancelled";
+  pausedUntil?: string;
+  // Future ship dates the customer chose to skip (beyond the next box).
+  skipped?: string[];
 };
 
 const refillStore = createStore<RefillPlan>("eswear.refill.v2", {
@@ -407,4 +411,104 @@ export function useAnnouncementDismissed() {
 
 export function dismissAnnouncement() {
   announcementStore.set(() => true);
+}
+
+/* ---------- Session (demo auth until the backend exists) ---------- */
+
+const sessionStore = createStore<{ signedIn: boolean }>("eswear.session", { signedIn: true });
+
+export function useSignedIn() {
+  return sessionStore.useValue().signedIn;
+}
+
+export function signIn() {
+  sessionStore.set(() => ({ signedIn: true }));
+}
+
+export function signOut() {
+  sessionStore.set(() => ({ signedIn: false }));
+}
+
+/* ---------- Reviews (stored locally until there's a reviews API) ---------- */
+
+export type Fit = "Runs small" | "True to size" | "Runs large";
+
+export type Review = {
+  id: string;
+  rating: number;
+  title: string;
+  body: string;
+  name: string;
+  city: string;
+  slug: string;
+  color: ColorId;
+  size: Size;
+  fit: Fit;
+  verified: boolean;
+  createdAt: string;
+  // Small JPEG data URLs, resized in the browser before saving.
+  photos?: string[];
+  helpful?: number;
+};
+
+const reviewStore = createStore<Review[]>("eswear.reviews", []);
+
+export function useReviews() {
+  return reviewStore.useValue();
+}
+
+// Ids of reviews written in this browser, so their author can delete them.
+// (With accounts on a backend this becomes "reviews owned by the user".)
+const myReviewsStore = createStore<string[]>("eswear.myReviews", []);
+
+export function useMyReviewIds() {
+  return myReviewsStore.useValue();
+}
+
+export function addReview(review: Review) {
+  reviewStore.set((all) => [review, ...all]);
+  myReviewsStore.set((ids) => [...ids, review.id]);
+}
+
+export function deleteReview(id: string) {
+  reviewStore.set((all) => all.filter((r) => r.id !== id));
+  myReviewsStore.set((ids) => ids.filter((i) => i !== id));
+  reviewVotesStore.set((v) => ({
+    helpful: v.helpful.filter((i) => i !== id),
+    reported: v.reported.filter((i) => i !== id),
+  }));
+}
+
+// Ids of reviews this browser marked helpful / reported, so each person votes once.
+const reviewVotesStore = createStore<{ helpful: string[]; reported: string[] }>("eswear.reviewVotes", {
+  helpful: [],
+  reported: [],
+});
+
+export function useReviewVotes() {
+  return reviewVotesStore.useValue();
+}
+
+export function markHelpful(id: string) {
+  reviewVotesStore.set((v) => (v.helpful.includes(id) ? v : { ...v, helpful: [...v.helpful, id] }));
+  reviewStore.set((all) => all.map((r) => (r.id === id ? { ...r, helpful: (r.helpful ?? 0) + 1 } : r)));
+}
+
+export function reportReview(id: string) {
+  reviewVotesStore.set((v) => (v.reported.includes(id) ? v : { ...v, reported: [...v.reported, id] }));
+}
+
+// Home page "top" reviews: best rated, then most helpful, then newest.
+export function topReviews(reviews: Review[], limit: number) {
+  return [...reviews]
+    .sort(
+      (a, b) =>
+        b.rating - a.rating || (b.helpful ?? 0) - (a.helpful ?? 0) || b.createdAt.localeCompare(a.createdAt),
+    )
+    .slice(0, limit);
+}
+
+export function averageRating(reviews: Review[]) {
+  if (!reviews.length) return 0;
+  return Math.round((reviews.reduce((n, r) => n + r.rating, 0) / reviews.length) * 10) / 10;
 }

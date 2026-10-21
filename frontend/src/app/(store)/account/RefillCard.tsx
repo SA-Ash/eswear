@@ -18,7 +18,7 @@ import {
 import { COLORS, getStyle, photoFor } from "@/lib/catalog";
 import { updateRefillPlan, useAddresses, useCards, useRefillPlan, type RefillPlan } from "@/lib/store";
 import { useTodayIso } from "@/lib/today";
-import Modal from "./Modal";
+import Modal from "@/components/Modal";
 import { Badge, money, panelClass } from "./ui";
 
 const longDay = (iso: string) => `${formatDay(iso)}, ${iso.slice(0, 4)}`;
@@ -74,7 +74,15 @@ export default function RefillCard() {
     <section className={`${panelClass} p-7`}>
       <div className="flex items-center justify-between">
         <p className="eyebrow !text-muted">Refill Plan</p>
-        {shipment ? <Badge>Box shipped</Badge> : <Badge tone="success">Active</Badge>}
+        {shipment ? (
+          <Badge>Box shipped</Badge>
+        ) : plan.status === "paused" ? (
+          <Badge>Paused</Badge>
+        ) : plan.status === "cancelled" ? (
+          <Badge>Cancelled</Badge>
+        ) : (
+          <Badge tone="success">Active</Badge>
+        )}
       </div>
       <h2 className="mt-6 font-serif text-[clamp(2.25rem,3.5vw,3rem)] leading-none">
         Next box ships {formatDay(plan.nextShip)}
@@ -108,7 +116,7 @@ export default function RefillCard() {
           Ship now
         </button>
         <Link
-          href="/account/refill"
+          href="/account/refill/edit"
           className="border border-ink px-4 py-2.5 hover:bg-ink hover:text-white"
         >
           Edit box
@@ -163,7 +171,7 @@ export default function RefillCard() {
 
 /* ---------- Ship now ---------- */
 
-function ShipNowModal({
+export function ShipNowModal({
   open,
   onClose,
   plan,
@@ -270,7 +278,7 @@ function ShipNowModal({
 
 /* ---------- Skip / delay ---------- */
 
-function SkipModal({
+export function SkipModal({
   open,
   onClose,
   plan,

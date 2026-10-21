@@ -126,14 +126,14 @@ export default function EditBox() {
       return { ...p, box: draft, everyMonths: every, nextShip };
     });
     setFlash(`Box updated. Changes apply to your ${formatDay(appliesFrom)} box and every box after.`);
-    router.push("/account");
+    router.push("/account/refill");
   }
 
   return (
     <div>
       <nav className="text-xs text-muted">
-        <Link href="/account" className="hover:text-ink">
-          Overview
+        <Link href="/account/refill" className="hover:text-ink">
+          Refill Plan
         </Link>{" "}
         / <span className="text-ink">Edit box</span>
       </nav>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import ShieldLayers from "./ShieldLayers";
 
-export const metadata: Metadata = { title: "The Science — Eswear" };
+export const metadata: Metadata = { title: "The Science | Eswear" };
 
 const STATS = [
   { value: "99%", label: "Average RF attenuation in lab testing" },

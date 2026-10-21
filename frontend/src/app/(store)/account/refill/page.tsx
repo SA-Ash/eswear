@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import EditBox from "./EditBox";
+import RefillPlan from "./RefillPlan";
 
-export const metadata: Metadata = { title: "Edit your box — ØSwear" };
+export const metadata: Metadata = { title: "Refill Plan | SWEAR" };
 
-export default function RefillPage() {
-  return <EditBox />;
+export default function RefillPlanPage() {
+  return <RefillPlan />;
 }

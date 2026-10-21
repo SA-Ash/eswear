@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import ShopListing from "./ShopListing";
 
-export const metadata: Metadata = { title: "Boxer Briefs — Eswear" };
+export const metadata: Metadata = { title: "Boxer Briefs | Eswear" };
 
 export default function ShopPage() {
   return (

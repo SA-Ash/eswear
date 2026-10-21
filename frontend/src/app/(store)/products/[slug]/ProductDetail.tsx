@@ -10,7 +10,6 @@ import {
   SALE_PRICE,
   COLORS,
   INSEAMS,
-  RATING,
   SIZES,
   cartLineFor,
   formatPrice,
@@ -23,7 +22,7 @@ import {
   type Size,
   type Style,
 } from "@/lib/catalog";
-import { addToCart, toggleWishlist, useWishlist } from "@/lib/store";
+import { addToCart, averageRating, toggleWishlist, useReviews, useWishlist } from "@/lib/store";
 import SaleBadge from "@/components/SaleBadge";
 import ProductGallery from "./ProductGallery";
 import SizeGuide from "./SizeGuide";
@@ -63,6 +62,7 @@ export default function ProductDetail({ style }: { style: Style }) {
   );
   const [added, setAdded] = useState(false);
   const wishlist = useWishlist();
+  const reviews = useReviews();
 
   const color = getColor(colorId)!;
   const stock = getStock(style.slug, colorId, size);
@@ -121,7 +121,12 @@ export default function ProductDetail({ style }: { style: Style }) {
         <p className="mt-2 text-xs">
           <span className="text-success">You save {formatPrice(BASE_PRICE - SALE_PRICE)}</span>
           <span className="text-muted">
-            {"  "}MRP incl. of all taxes · ★ {RATING.score} · {RATING.count.toLocaleString()} reviews
+            {"  "}MRP incl. of all taxes ·{" "}
+            <Link href="/reviews" className="hover:text-ink hover:underline">
+              {reviews.length
+                ? `★ ${averageRating(reviews).toFixed(1)} · ${reviews.length} ${reviews.length === 1 ? "review" : "reviews"}`
+                : "No reviews yet"}
+            </Link>
           </span>
         </p>
         <p className="mt-6 text-[14px] leading-relaxed text-ink/80">{style.description}</p>

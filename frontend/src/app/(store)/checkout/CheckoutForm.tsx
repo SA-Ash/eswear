@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
+import AuthPanel from "@/components/AuthPanel";
 import { CouponForm, SummaryItems, SummaryTotals, TrustNotes } from "@/components/OrderSummary";
 import { formatPrice } from "@/lib/catalog";
 import { INDIAN_STATES, type PlaceAddress } from "@/lib/places";
-import { COD_FEE, EXPRESS_FEE, STANDARD_FEE, summarize, type Shipping } from "@/lib/pricing";
+import { COD_FEE, EXPRESS_FEE, STANDARD_FEE, summarize, type Shipping, type Summary } from "@/lib/pricing";
 import {
   clearCart,
   saveLastOrder,
@@ -15,6 +16,7 @@ import {
   useCart,
   useCoupon,
   useProfile,
+  useSignedIn,
   type Address,
 } from "@/lib/store";
 import { AddressSearch, LocateIcon, useCurrentLocation, type Detected } from "@/components/AddressSearch";
@@ -81,6 +83,7 @@ export default function CheckoutForm() {
   const { items } = useCart();
   const coupon = useCoupon();
   const today = useToday();
+  const signedIn = useSignedIn();
 
   const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
@@ -243,6 +246,22 @@ export default function CheckoutForm() {
     router.push("/checkout/confirmation");
     clearCart();
     setCoupon(null);
+  }
+
+  if (!signedIn && items.length > 0) {
+    return (
+      <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[1.5fr_1fr]">
+        <div className="px-6 pb-20 pt-12 md:px-14 lg:pr-12">
+          <AuthPanel
+            title="Log in to check out"
+            subtitle="Your cart is saved. Log in or create an account to continue. You'll come straight back here."
+            action="continue to checkout"
+            onDone={() => window.scrollTo({ top: 0 })}
+          />
+        </div>
+        <SummaryAside summary={summary} />
+      </div>
+    );
   }
 
   if (items.length === 0 && !processing) {
@@ -677,23 +696,30 @@ export default function CheckoutForm() {
         </div>
       </form>
 
-      <aside className="bg-surface/60 px-6 py-10 md:px-14 lg:px-10">
-        <div className="lg:sticky lg:top-24">
-          <h2 className="font-serif text-4xl">Order summary</h2>
-          <div className="mt-6">
-            <SummaryItems items={items} />
-          </div>
-          <div className="mt-6 border-b border-line pb-6">
-            <CouponForm />
-          </div>
-          <div className="mt-5">
-            <SummaryTotals summary={summary} />
-          </div>
-          <div className="mt-6 border-t border-line pt-5">
-            <TrustNotes />
-          </div>
-        </div>
-      </aside>
+      <SummaryAside summary={summary} />
     </div>
+  );
+}
+
+function SummaryAside({ summary }: { summary: Summary }) {
+  const { items } = useCart();
+  return (
+    <aside className="bg-surface/60 px-6 py-10 md:px-14 lg:px-10">
+      <div className="lg:sticky lg:top-24">
+        <h2 className="font-serif text-4xl">Order summary</h2>
+        <div className="mt-6">
+          <SummaryItems items={items} />
+        </div>
+        <div className="mt-6 border-b border-line pb-6">
+          <CouponForm />
+        </div>
+        <div className="mt-5">
+          <SummaryTotals summary={summary} />
+        </div>
+        <div className="mt-6 border-t border-line pt-5">
+          <TrustNotes />
+        </div>
+      </div>
+    </aside>
   );
 }

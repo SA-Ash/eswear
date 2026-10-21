@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 
-export const metadata: Metadata = { title: "About — Eswear" };
+export const metadata: Metadata = { title: "About | Eswear" };
 
 const PILLARS = [
   {
