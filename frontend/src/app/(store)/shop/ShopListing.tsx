@@ -1,0 +1,240 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import CardActions from "@/components/CardActions";
+import ProductCard from "@/components/ProductCard";
+import {
+  COLORS,
+  INSEAMS,
+  SALE,
+  POPULARITY,
+  SIZES,
+  formatPrice,
+  getColor,
+  getStyle,
+  mrpFor,
+  packPrice,
+  photoFor,
+  type Pack,
+  type Size,
+} from "@/lib/catalog";
+
+const PACKS: { id: Pack; label: string }[] = [
+  { id: "single", label: "Single" },
+  { id: "3-pack", label: "3-pack · save 10%" },
+  { id: "refill", label: "Refill Plan · save 15%" },
+];
+
+const SORTS = [
+  { id: "popular", label: "Most popular" },
+  { id: "inseam-asc", label: "Inseam: short to long" },
+  { id: "inseam-desc", label: "Inseam: long to short" },
+];
+
+function chipClass(active: boolean) {
+  return `border px-2.5 py-1.5 text-xs transition-colors ${
+    active ? "border-ink bg-ink text-white" : "border-line hover:border-ink"
+  }`;
+}
+
+export default function ShopListing() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const list = (key: string) => params.get(key)?.split(",").filter(Boolean) ?? [];
+  const inseams = list("inseam");
+  const colors = list("color");
+  const sizes = list("size");
+  const pack = (params.get("pack") as Pack) || "single";
+  const sort = params.get("sort") || "popular";
+  const query = params.get("q")?.trim().toLowerCase() ?? "";
+
+  function update(key: string, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  }
+
+  function toggle(key: string, current: string[], value: string) {
+    const next = current.includes(value)
+      ? current.filter((v) => v !== value)
+      : [...current, value];
+    update(key, next.join(",") || null);
+  }
+
+  let products = POPULARITY.map(([slug, color]) => ({
+    style: getStyle(slug)!,
+    color: getColor(color)!,
+  })).filter(
+    (p) =>
+      (!inseams.length || inseams.includes(String(p.style.inseam))) &&
+      (!colors.length || colors.includes(p.color.id)) &&
+      (!query ||
+        query
+          .split(/\s+/)
+          .every((w) =>
+            `${p.style.name} ${p.color.name} ${p.style.inseam}" inseam`.toLowerCase().includes(w),
+          )),
+  );
+  if (sort !== "popular") {
+    const dir = sort === "inseam-asc" ? 1 : -1;
+    products = [...products].sort((a, b) => (a.style.inseam - b.style.inseam) * dir);
+  }
+
+  const pairs = pack === "3-pack" ? 3 : 1;
+  const price = packPrice(pack);
+  const priceLabel =
+    pack === "3-pack" ? `${formatPrice(price)} / 3` : formatPrice(price);
+  const mrpLabel = formatPrice(mrpFor(pairs));
+  const hasFilters = inseams.length || colors.length || sizes.length || query;
+
+  return (
+    <>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-[13px]">
+        <p className="text-ink/80">
+          {query
+            ? `${products.length} ${products.length === 1 ? "result" : "results"} for “${params.get("q")}”`
+            : "Three inseams, four colors. Every pair shields."}
+        </p>
+        <label className="flex items-center gap-1 text-muted">
+          Sort:
+          <select
+            value={sort}
+            onChange={(e) => update("sort", e.target.value === "popular" ? null : e.target.value)}
+            className="cursor-pointer bg-transparent text-ink focus:outline-none"
+          >
+            {SORTS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-6 grid gap-10 md:grid-cols-[200px_1fr] lg:gap-8">
+        <aside className="space-y-8 border-t border-ink/70 pt-4">
+          <div>
+            <p className="eyebrow !text-muted">Inseam</p>
+            <div className="mt-3 flex gap-1.5">
+              {INSEAMS.map((i) => (
+                <button
+                  key={i}
+                  aria-pressed={inseams.includes(String(i))}
+                  onClick={() => toggle("inseam", inseams, String(i))}
+                  className={chipClass(inseams.includes(String(i)))}
+                >
+                  {i}&quot;
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="eyebrow !text-muted">Color</p>
+            <div className="mt-3 flex gap-2">
+              {COLORS.map((c) => {
+                const active = colors.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    aria-label={c.name}
+                    aria-pressed={active}
+                    title={c.name}
+                    onClick={() => toggle("color", colors, c.id)}
+                    className={`h-5 w-5 rounded-full ring-offset-2 ring-offset-bg transition ${
+                      active ? "ring-1 ring-ink" : "hover:ring-1 hover:ring-line"
+                    }`}
+                    style={{ background: c.hex }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="eyebrow !text-muted">Size</p>
+            <div className="mt-3 grid grid-cols-3 gap-1.5">
+              {SIZES.map((s) => (
+                <button
+                  key={s}
+                  aria-pressed={sizes.includes(s)}
+                  onClick={() => toggle("size", sizes, s)}
+                  className={`border py-1.5 text-xs transition-colors ${
+                    sizes.includes(s) ? "border-ink" : "border-line hover:border-ink"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="eyebrow !text-muted">Pack</p>
+            <div className="mt-3 flex flex-col items-start gap-2 text-xs">
+              {PACKS.map((p) => (
+                <button
+                  key={p.id}
+                  aria-pressed={pack === p.id}
+                  onClick={() => update("pack", p.id === "single" ? null : p.id)}
+                  className={pack === p.id ? "font-medium text-ink" : "text-muted hover:text-ink"}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {hasFilters ? (
+            <button
+              onClick={() => router.replace(pathname, { scroll: false })}
+              className="link-underline text-xs text-muted hover:text-ink"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </aside>
+
+        <div>
+          {products.length === 0 ? (
+            <p className="py-20 text-center text-sm text-muted">
+              Nothing matches those filters.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3">
+              {products.map(({ style, color }) => {
+                const q = new URLSearchParams({ color: color.id });
+                if (pack === "refill") q.set("plan", "refill");
+                if (sizes.length === 1) q.set("size", sizes[0]);
+                return (
+                  <ProductCard
+                    key={`${style.slug}-${color.id}`}
+                    href={`/products/${style.slug}?${q}`}
+                    name={style.name}
+                    meta={`${color.name} · ${style.inseam}" inseam`}
+                    price={priceLabel}
+                    mrp={mrpLabel}
+                    badge={`${SALE.percent}% OFF`}
+                    imageLabel={`${color.name} ${style.name.replace("Shield ", "").toLowerCase()}`}
+                    imageSrc={photoFor(color.id)}
+                    actions={
+                      <CardActions
+                        slug={style.slug}
+                        color={color.id}
+                        size={sizes.length === 1 ? (sizes[0] as Size) : undefined}
+                        pack={pack}
+                      />
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
