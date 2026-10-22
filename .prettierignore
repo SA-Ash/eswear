@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/coverage
+packages/api-client/src/schema.d.ts
+docs/api/openapi.json
+apps/web
+# Source documents kept as written
+docs/eswear-backend-architecture.md
+docs/eswear-build-plan.md
+docs/architecture-sketch-v0.md

@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Native/postinstall builds we trust (pnpm 10 blocks lifecycle scripts by default).
+onlyBuiltDependencies:
+  - "@swc/core"
+  - "@tailwindcss/oxide"
+  - esbuild
+  - mongodb-memory-server
+  - msgpackr-extract
+  - sharp
+  - unrs-resolver
+
+# Security patches for transitive deps (T20 audit): @aws-sdk/xml-builder pins a vulnerable fast-xml-parser 5.x.
+overrides:
+  fast-xml-parser: "^5.5.6"

@@ -1,0 +1,2 @@
+# Runs Prettier on staged files. Calls the local binary so it works without a global pnpm.
+./node_modules/.bin/lint-staged

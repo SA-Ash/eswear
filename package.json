@@ -1,0 +1,30 @@
+{
+  "name": "eswear",
+  "private": true,
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "migrate": "pnpm --filter @eswear/server migrate",
+    "seed": "pnpm --filter @eswear/server seed",
+    "api:gen": "pnpm --filter @eswear/server openapi && pnpm --filter @eswear/api-client generate",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
+    "db:backup": "ops/backup/mongo-backup.sh",
+    "db:restore-test": "ops/backup/mongo-restore-test.sh"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "prettier": "^3.9.10",
+    "turbo": "^2.11.10"
+  }
+}

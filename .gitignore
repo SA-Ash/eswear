@@ -1,0 +1,34 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# builds
+dist/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+.pnpm-debug.log*
+
+# misc
+.DS_Store
+*.pem
+.vercel
+
+# local convenience link to apps/web (old path)
+/frontend
+
+# Local file storage (STORAGE_DRIVER=local)
+.data/
+/backups/

@@ -1,0 +1,47 @@
+# Local dependencies: `docker compose -f infra/docker-compose.yml up -d`
+#   MongoDB 8 single-node replica set rs0 (transactions need a replica set)  → localhost:27017
+#   Redis 7                                                                     → localhost:6379
+#   Mailpit (catches all email; UI)                                             → SMTP :1025, UI http://localhost:8025
+name: eswear
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports: ["27017:27017"]
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      # Initiates the replica set on first boot (advertising localhost so the
+      # host machine can connect), then reports healthy once it's PRIMARY.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status().ok } catch (e) {
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] }).ok
+          }
+      interval: 5s
+      timeout: 10s
+      start_period: 10s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  mongo-data:
+  redis-data:

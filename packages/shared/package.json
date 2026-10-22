@@ -1,0 +1,30 @@
+{
+  "name": "@eswear/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zod schemas, enums, types and helpers shared by apps/web and apps/server.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eswear/eslint-config": "workspace:*",
+    "@eswear/tsconfig": "workspace:*",
+    "@types/jest": "^30.0.0",
+    "eslint": "^9.39.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "5.9.3"
+  }
+}

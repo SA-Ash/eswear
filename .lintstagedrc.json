@@ -1,0 +1,5 @@
+{
+  "apps/server/**/*.ts": ["prettier --write"],
+  "packages/**/*.{ts,json}": ["prettier --write"],
+  "*.{json,md,yml,yaml}": ["prettier --write"]
+}
