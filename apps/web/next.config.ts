@@ -43,6 +43,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_REFILL_ENABLED: process.env.REFILL_CHECKOUT_ENABLED === "true" ? "true" : "false",
   },
   partialPrefetching: true,
+  // `next dev` through an ngrok tunnel (testing live Razorpay on an https
+  // address before deploying). Dev server only; ignored by production builds.
+  allowedDevOrigins: ["*.ngrok-free.dev", "*.ngrok-free.app"],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
