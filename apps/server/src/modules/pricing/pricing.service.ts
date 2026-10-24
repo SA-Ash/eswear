@@ -45,7 +45,7 @@ export class PricingService {
     private readonly sales: SaleService,
     private readonly coupons: CouponsService,
     private readonly storeCredit: StoreCreditService,
-    @Inject(APP_CONFIG) cfg: AppConfig,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {
     this.gstRules = parseGstRules(cfg.GST_RULES_JSON);
   }
@@ -60,7 +60,11 @@ export class PricingService {
     );
 
     const lines = resolved.map((r) => ({
-      ...priceLine({ ...r, salePercent: sales.get(r.picks[0]!.productId)?.percentOff ?? 0 }),
+      ...priceLine({
+        ...r,
+        salePercent: sales.get(r.picks[0]!.productId)?.percentOff ?? 0,
+        saleAmountPaise: sales.get(r.picks[0]!.productId)?.amountOffPaise,
+      }),
       hsn: r.picks[0]!.hsn,
     }));
 
@@ -103,6 +107,7 @@ export class PricingService {
       couponError,
       delivery: input.delivery ?? "standard",
       paymentMethod,
+      rules: { freeDelivery: this.cfg.FREE_DELIVERY, codEnabled: this.cfg.COD_ENABLED },
       storeCreditBalance: input.userId ? await this.storeCredit.balance(input.userId) : 0,
       useStoreCredit: !!input.useStoreCredit && !!input.userId,
       gstRules: this.gstRules,
@@ -132,6 +137,7 @@ export class PricingService {
           slug: v.slug,
           picks: Array.from({ length: pairs }, () => toPick(v)),
           salePercent: sale?.percentOff ?? 0,
+          saleAmountPaise: sale?.amountOffPaise,
         });
         const youSave = l.unit.mrp - l.unit.price;
         return {

@@ -30,6 +30,10 @@ export async function useTestEnv(
     REDIS_PREFIX: prefix,
     WEB_ORIGINS: "http://localhost:3000",
     OUTBOX_RELAY_INTERVAL_MS: "100",
+    // Tests cover the full rules (₹79 delivery, ₹99 express, COD); the launch turns them off.
+    FREE_DELIVERY: "false",
+    COD_ENABLED: "true",
+    EXPRESS_DELIVERY_ENABLED: "true",
     ...overrides,
   });
   await applyMigrations(mongoUrl);

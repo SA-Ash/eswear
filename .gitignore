@@ -32,3 +32,6 @@ coverage/
 # Local file storage (STORAGE_DRIVER=local)
 .data/
 /backups/
+
+# Google OAuth client downloads (contain the client secret)
+client_secret_*.json

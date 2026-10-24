@@ -39,6 +39,8 @@ export interface LineToPrice {
   picks: PickInfo[];
   /** Active sale % for the line's product (0 if none). */
   salePercent: number;
+  /** Fixed sale amount off per pair (overrides the % for the price; the % stays for labels). */
+  saleAmountPaise?: number;
 }
 
 export const planPercentFor = (t: PurchaseType) =>
@@ -49,8 +51,15 @@ export function priceLine(line: LineToPrice): Omit<QuoteLine, "couponOff" | "tot
   const salePct = line.salePercent;
   const planPct = planPercentFor(line.purchaseType);
   const unitMrp = line.picks.reduce((n, p) => n + p.mrpPaise, 0);
+  const amountOff = line.saleAmountPaise ?? 0;
   const unitSale = line.picks.reduce(
-    (n, p) => n + (salePct ? roundRupees(p.mrpPaise * (100 - salePct), 100) : p.mrpPaise),
+    (n, p) =>
+      n +
+      (amountOff
+        ? Math.max(0, p.mrpPaise - amountOff)
+        : salePct
+          ? roundRupees(p.mrpPaise * (100 - salePct), 100)
+          : p.mrpPaise),
     0,
   );
   const unitPrice = planPct ? roundRupees(unitSale * (100 - planPct), 100) : unitSale;
@@ -124,6 +133,8 @@ export interface FinishInput {
   storeCreditBalance: number;
   useStoreCredit: boolean;
   gstRules: Record<string, GstRule>;
+  /** Launch switches (env FREE_DELIVERY / COD_ENABLED); omitted = the fee rules apply and COD is offered. */
+  rules?: { freeDelivery: boolean; codEnabled: boolean };
 }
 
 /** Coupon shares, delivery, COD fee, store credit, GST and the summary rows. */
@@ -143,16 +154,16 @@ export function finishQuote(input: FinishInput): Quote {
   const itemsTotal = sum((l) => l.itemsTotal);
   const payable = itemsTotal - couponOff;
 
-  const free = payable >= PRICING_RULES.freeDeliveryMinPaise;
+  const free = input.rules?.freeDelivery || payable >= PRICING_RULES.freeDeliveryMinPaise;
   const delivery =
     lines.length === 0
       ? 0
-      : input.delivery === "express"
+      : input.delivery === "express" && !input.rules?.freeDelivery
         ? PRICING_RULES.expressDeliveryPaise
         : free
           ? 0
           : PRICING_RULES.standardDeliveryPaise;
-  const codAllowed = !lines.some((l) => l.purchaseType === "refill");
+  const codAllowed = (input.rules?.codEnabled ?? true) && !lines.some((l) => l.purchaseType === "refill");
   const codFee = input.paymentMethod === "cod" && lines.length ? PRICING_RULES.codFeePaise : 0;
   const gross = payable + delivery + codFee;
   const storeCredit = input.useStoreCredit ? Math.min(input.storeCreditBalance, gross) : 0;

@@ -8,7 +8,7 @@ import type { NextConfig } from "next";
 const rootEnv = resolve(__dirname, "../../.env");
 if (existsSync(rootEnv)) {
   const vars = parseEnv(readFileSync(rootEnv, "utf8"));
-  for (const key of ["API_ORIGIN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_MAPS_API_KEY", "NEXT_REVALIDATE_SECRET", "REFILL_CHECKOUT_ENABLED"]) {
+  for (const key of ["API_ORIGIN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_MAPS_API_KEY", "NEXT_REVALIDATE_SECRET", "REFILL_CHECKOUT_ENABLED", "FREE_DELIVERY", "COD_ENABLED", "EXPRESS_DELIVERY_ENABLED"]) {
     if (!process.env[key] && vars[key]) process.env[key] = vars[key];
   }
 }
@@ -41,6 +41,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID ?? "",
     // Same switch as the API's Refill checkout (lib/features.ts). Off unless set.
     NEXT_PUBLIC_REFILL_ENABLED: process.env.REFILL_CHECKOUT_ENABLED === "true" ? "true" : "false",
+    // Same launch rules as the API (config/env.schema.ts): free delivery, no COD, no express.
+    NEXT_PUBLIC_FREE_DELIVERY: process.env.FREE_DELIVERY === "false" ? "false" : "true",
+    NEXT_PUBLIC_COD_ENABLED: process.env.COD_ENABLED === "true" ? "true" : "false",
+    NEXT_PUBLIC_EXPRESS_DELIVERY_ENABLED: process.env.EXPRESS_DELIVERY_ENABLED === "true" ? "true" : "false",
   },
   partialPrefetching: true,
   // `next dev` through an ngrok tunnel (testing live Razorpay on an https

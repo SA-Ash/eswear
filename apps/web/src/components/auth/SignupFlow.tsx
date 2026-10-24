@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AddressSearch, LocateIcon, useCurrentLocation } from "@/components/AddressSearch";
-import { authApi } from "@/lib/api/auth";
+import { authApi, type AuthResponse } from "@/lib/api/auth";
+import { accountApi } from "@/lib/api/shop";
 import { errorMessage, toApiError } from "@/lib/api/client";
-import { googleIdToken } from "@/lib/google";
 import { INDIAN_STATES, type PlaceAddress } from "@/lib/places";
 import {
   queueCoupon,
@@ -17,7 +17,9 @@ import {
 import { AuthTopBar, StepBar, authInput } from "./AuthShell";
 import CodeInput from "./CodeInput";
 import DevCodeHint from "./DevCodeHint";
-import { EyeIcon, GoogleIcon } from "./icons";
+import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED, PHONE_ONLY_AUTH } from "@/lib/features";
+import GoogleButton from "./GoogleButton";
+import { EyeIcon } from "./icons";
 import { isEmail, switchAuthHref } from "./LoginForm";
 
 const RESEND_SECONDS = 30;
@@ -54,6 +56,7 @@ export default function SignupFlow({
   onBack,
   onDone,
   firstStepRight,
+  googleStart,
 }: {
   // Final "Where should we deliver?" step (skipped inside checkout).
   includeAddress: boolean;
@@ -62,15 +65,23 @@ export default function SignupFlow({
   onDone: (result: SignupResult) => void;
   // Shown top-right on step 1, e.g. "Have an account? Log in".
   firstStepRight?: React.ReactNode;
+  /**
+   * A brand-new account just created with Google (e.g. from the login form):
+   * start at the name step so it gets the same onboarding as email / phone.
+   */
+  googleStart?: AuthResponse;
 }) {
   const profile = useProfile();
   const total = includeAddress ? 5 : 4;
   // Step 0 is the "Create your account" chooser (Google / email / phone).
-  const [step, setStep] = useState(0);
+  // Mobile number only (lib/features.ts): skip the chooser and open on the phone step.
+  const [step, setStep] = useState(googleStart ? 4 : PHONE_ONLY_AUTH ? 1 : 0);
+  // The account already exists (Google): the name step saves to it instead of signing up.
+  const [viaGoogle, setViaGoogle] = useState(!!googleStart);
 
   // Step 1
-  const [method, setMethod] = useState<Method>("email");
-  const [email, setEmail] = useState("");
+  const [method, setMethod] = useState<Method>(PHONE_ONLY_AUTH && !googleStart ? "phone" : "email");
+  const [email, setEmail] = useState(googleStart?.user.email ?? "");
   const [phone, setPhone] = useState("");
   // Step 2
   const [signupToken, setSignupToken] = useState("");
@@ -83,8 +94,8 @@ export default function SignupFlow({
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   // Step 4
-  const [first, setFirst] = useState("");
-  const [last, setLast] = useState("");
+  const [first, setFirst] = useState(googleStart?.user.firstName ?? "");
+  const [last, setLast] = useState(googleStart?.user.lastName ?? "");
   const [optEmail, setOptEmail] = useState("");
   const [namesFromMail, setNamesFromMail] = useState(false);
   // Step 5
@@ -205,11 +216,26 @@ export default function SignupFlow({
   const optEmailError = optEmail.trim() && !isEmail(optEmail) ? "Enter a valid email or leave it empty" : undefined;
 
   // The account is created here, with the name (or without, on Skip).
+  // Google accounts already exist: the name is saved to the profile instead.
   async function submitName(skip = false) {
     setSubmitted(true);
     if (!skip && (!first.trim() || optEmailError)) return;
     setBusy(true);
     setError(null);
+    if (viaGoogle) {
+      try {
+        const me = skip ? null : await accountApi.updateProfile({ firstName: first.trim(), lastName: last.trim() });
+        if (me) setSignedIn(me);
+        const names = { firstName: me?.firstName ?? first.trim(), lastName: me?.lastName ?? last.trim() };
+        if (includeAddress) go(5);
+        else finish(false, names);
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const res = await authApi.signup({
         signupToken,
@@ -271,26 +297,25 @@ export default function SignupFlow({
     onDone({ firstName, addressSaved: withAddress });
   }
 
-  async function continueWithGoogle() {
+  async function continueWithGoogle(token: string) {
     setBusy(true);
     setError(null);
     try {
-      const res = await authApi.google(await googleIdToken());
+      const res = await authApi.google(token);
       setSignedIn(res.user);
       if (!res.isNew) {
         // Already had an account: just logged in.
         onDone({ firstName: res.user.firstName, addressSaved: false });
         return;
       }
+      // New account: same onboarding as email / phone, from the name step
+      // (filled in from Google, editable).
+      setViaGoogle(true);
       setMethod("email");
       setEmail(res.user.email ?? "");
       setFirst(res.user.firstName);
       setLast(res.user.lastName);
-      if (includeAddress) go(5);
-      else {
-        queueCoupon(WELCOME_COUPON);
-        onDone({ firstName: res.user.firstName, addressSaved: false });
-      }
+      go(4);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -298,9 +323,11 @@ export default function SignupFlow({
     }
   }
 
-  const back = step === 0 ? onBack : () => go(step - 1);
+  // A Google account is created already: Back from its name step leaves the flow.
+  const firstStep = PHONE_ONLY_AUTH ? 1 : 0;
+  const back = step === firstStep || (viaGoogle && step === 4) ? onBack : () => go(step - 1);
   const right =
-    step === 0 ? (
+    step === firstStep ? (
       firstStepRight
     ) : step === 4 ? (
       <button type="button" onClick={() => submitName(true)} className="text-ink/70 hover:text-ink">
@@ -327,20 +354,13 @@ export default function SignupFlow({
           <h1 className="font-serif text-[clamp(2.5rem,4vw,3.25rem)] leading-none">Create your account</h1>
           <p className="mt-3 text-[13px] text-ink/75">Sign up in under a minute.</p>
           <div className="mt-7 space-y-2.5 text-[13px]">
-            <button
-              type="button"
-              onClick={continueWithGoogle}
-              disabled={busy}
-              className="relative flex w-full items-center justify-center border border-ink/70 bg-white/60 py-3.5 hover:bg-white disabled:opacity-60"
-            >
-              <span className="absolute left-4">
-                <GoogleIcon />
-              </span>
-              {busy ? "Connecting…" : "Continue with Google"}
-            </button>
+            {/* Google and email sign-up: switched off for now (lib/features.ts). */}
+            {GOOGLE_AUTH_ENABLED && (
+              <GoogleButton iconLeft busy={busy} onToken={(token) => void continueWithGoogle(token)} />
+            )}
             {(
               [
-                ["email", "Continue with email"],
+                ...(EMAIL_AUTH_ENABLED ? ([["email", "Continue with email"]] as const) : []),
                 ["phone", "Continue with phone number"],
               ] as const
             ).map(([m, label]) => (
@@ -392,7 +412,7 @@ export default function SignupFlow({
           className="mt-6"
         >
           <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">
-            Continue with {method === "email" ? "email" : "phone"}
+            {PHONE_ONLY_AUTH ? "Create your account" : `Continue with ${method === "email" ? "email" : "phone"}`}
           </h1>
           <p className="mt-3 text-[13px] text-ink/75">
             {method === "email" ? "We'll send a 6-digit code to verify it's you." : "We'll send a 6-digit code by SMS."}
@@ -685,7 +705,7 @@ export default function SignupFlow({
             </p>
           )}
           <button type="submit" disabled={busy} className={`mt-6 ${primary}`}>
-            {busy ? "Creating your account…" : "Continue"}
+            {busy ? (viaGoogle ? "Saving…" : "Creating your account…") : "Continue"}
           </button>
         </form>
       )}

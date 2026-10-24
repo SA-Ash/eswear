@@ -9,12 +9,13 @@ export type Size = "S" | "M" | "L" | "XL" | "XXL";
 export type Pack = "single" | "3-pack" | "refill";
 
 // Prices are in INR, MRP per pair, inclusive of GST.
-export const BASE_PRICE = 1499;
+export const BASE_PRICE = 1299;
 
 // Site-wide sale on every brief. Pack / plan discounts apply on top of the
 // sale price ("40% OFF + 15% REFILL").
-export const SALE = { rate: 0.4, percent: 40 };
-export const SALE_PRICE = Math.round(BASE_PRICE * (1 - SALE.rate));
+// Launch sale: ₹1,299 → ₹899 (₹400 off a pair, shown as 31%). Live prices come from the API.
+export const SALE = { rate: 400 / 1299, percent: 31 };
+export const SALE_PRICE = 899;
 export const PACK_DISCOUNT: Record<Pack, number> = {
   single: 0,
   "3-pack": 0.1,
@@ -49,21 +50,21 @@ const ALL_STYLES: Style[] = [
     name: "Shield Trunk",
     inseam: 3,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
   },
   {
     slug: "shield-boxer-brief",
     name: "Shield Boxer Brief",
     inseam: 5,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
   },
   {
     slug: "shield-long-brief",
     name: "Shield Long Brief",
     inseam: 7,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
   },
 ];
 

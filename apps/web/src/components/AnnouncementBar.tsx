@@ -1,5 +1,6 @@
 "use client";
 
+import { FREE_DELIVERY } from "@/lib/features";
 import { dismissAnnouncement, useAnnouncementDismissed } from "@/lib/store";
 
 // Top promo strip. Closing it hides it on every page and remembers the choice.
@@ -9,7 +10,7 @@ export default function AnnouncementBar() {
 
   return (
     <div className="relative bg-ink px-10 py-2 text-center text-[11px] tracking-wide text-white">
-      Free shipping on 3-packs · 60-night wear trial
+      {FREE_DELIVERY ? "Free delivery on every order" : "Free shipping on 3-packs"} · 60-night wear trial
       <button
         type="button"
         onClick={dismissAnnouncement}

@@ -30,11 +30,11 @@ type Plan = "one-time" | "refill";
 const ACCORDION = [
   {
     title: "How the shielding works",
-    body: "A silver-plated polyamide panel sits between two layers of Pima cotton across the pouch and front pocket line. Silver is highly conductive, so the panel reflects radio-frequency energy from your phone away from the body — about 99% attenuation from 600 MHz to 6 GHz in independent lab tests.",
+    body: "A knitted stainless steel panel sits between two layers of soft modal across the pouch and front pocket line. Stainless steel is conductive, so the panel reflects radio-frequency energy from your phone away from the body — about 99% attenuation from 600 MHz to 6 GHz in independent lab tests.",
   },
   {
     title: "Fabric & care",
-    body: "Outer: 94% Pima cotton, 6% elastane. Shield panel: silver-plated polyamide. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the silver. Shielding is tested to 100+ washes.",
+    body: "Outer: 90% modal, 10% elastane. Shield panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
   },
   {
     title: "Fit & sizing",
@@ -100,7 +100,11 @@ export default function ProductDetail({ style }: { style: Style }) {
   function handleAdd() {
     if (soldOut) return;
     playCart();
-    void addToCart(cartLineFor(style.slug, colorId, size, plan === "refill" ? "refill" : "single")).then(setAdded);
+    // Show "Added" at once; undo it if the cart refuses (e.g. sold out meanwhile).
+    setAdded(true);
+    void addToCart(cartLineFor(style.slug, colorId, size, plan === "refill" ? "refill" : "single")).then(
+      (ok) => !ok && setAdded(false),
+    );
   }
 
   return (

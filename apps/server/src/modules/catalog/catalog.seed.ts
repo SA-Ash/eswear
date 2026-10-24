@@ -31,32 +31,32 @@ const STYLES: Record<Inseam, { slug: string; name: string; description: string; 
     name: "Shield Trunk",
     popularity: 1,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
   },
   5: {
     slug: "shield-boxer-brief",
     name: "Shield Boxer Brief",
     popularity: 2,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
   },
   7: {
     slug: "shield-long-brief",
     name: "Shield Long Brief",
     popularity: 3,
     description:
-      "Pima cotton outer, a silver-woven shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
+      "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
   },
 };
 
 const ACCORDIONS = [
   {
     title: "How the shielding works",
-    body: "A silver-plated polyamide panel sits between two layers of Pima cotton across the pouch and front pocket line. Silver is highly conductive, so the panel reflects radio-frequency energy from your phone away from the body — about 99% attenuation from 600 MHz to 6 GHz in independent lab tests.",
+    body: "A knitted stainless steel panel sits between two layers of soft modal across the pouch and front pocket line. Stainless steel is conductive, so the panel reflects radio-frequency energy from your phone away from the body — about 99% attenuation from 600 MHz to 6 GHz in independent lab tests.",
   },
   {
     title: "Fabric & care",
-    body: "Outer: 94% Pima cotton, 6% elastane. Shield panel: silver-plated polyamide. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the silver. Shielding is tested to 100+ washes.",
+    body: "Outer: 90% modal, 10% elastane. Shield panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
   },
   {
     title: "Fit & sizing",
@@ -69,7 +69,14 @@ const ACCORDIONS = [
 ];
 
 export const WASH_BAG_SKU = accessorySku("WASHBAG");
-export const BRIEF_MRP_PAISE = 149_900;
+/** MRP per pair (₹1,299). Sale, pack and plan prices are all derived from it. */
+export const BRIEF_MRP_PAISE = 129_900;
+
+/** The launch sale on every brief: ₹1,299 → ₹899 (₹400 off a pair; badge "31% OFF"). */
+export const LAUNCH_SALE: { percentOff: number; amountOffPaise?: number } = {
+  percentOff: 31,
+  amountOffPaise: 40_000,
+};
 export const WASH_BAG_MRP_PAISE = 19_900;
 const DEFAULT_STOCK = 100;
 
@@ -87,6 +94,7 @@ const STARTING_STOCK: Record<string, number> = {
  */
 export function seedProducts(
   range: CatalogRange = LAUNCH_RANGE,
+  briefMrpPaise: number = BRIEF_MRP_PAISE,
 ): Omit<Product, "createdAt" | "updatedAt" | "rating">[] {
   const colors = COLOR_IDS.filter((c) => range.colors.includes(c));
   const briefs = INSEAMS.map((inseam) => {
@@ -109,7 +117,7 @@ export function seedProducts(
           })),
         { key: "/products/packaging.jpg", alt: `${style.name} in the box`, order: 10 },
       ],
-      mrpPaise: BRIEF_MRP_PAISE,
+      mrpPaise: briefMrpPaise,
       hsn: "6107",
       colors: colors.map((id) => ({ id, name: COLORS[id].name, hex: COLORS[id].hex })),
       variants: COLOR_IDS.flatMap((color) =>
@@ -159,10 +167,14 @@ export async function seedCatalog(deps: {
   saleDays?: number;
   /** What's on sale; the default is the launch range. */
   range?: CatalogRange;
+  /** MRP per pair; the default is BRIEF_MRP_PAISE. */
+  briefMrpPaise?: number;
+  /** The launch sale's discount; the default is LAUNCH_SALE. */
+  launchSale?: { percentOff: number; amountOffPaise?: number };
 }): Promise<{ products: number; newSkus: number; saleCreated: boolean }> {
   let newSkus = 0;
   const ids: ProductRecord[] = [];
-  for (const p of seedProducts(deps.range)) {
+  for (const p of seedProducts(deps.range, deps.briefMrpPaise)) {
     const doc = await deps.products
       .findOneAndUpdate(
         { slug: p.slug },
@@ -192,18 +204,26 @@ export async function seedCatalog(deps: {
     }
   }
   let saleCreated = false;
+  const sale = deps.launchSale ?? LAUNCH_SALE;
+  const discount = sale.amountOffPaise
+    ? { $set: { percentOff: sale.percentOff, amountOffPaise: sale.amountOffPaise } }
+    : { $set: { percentOff: sale.percentOff }, $unset: { amountOffPaise: 1 } };
   if (!(await deps.sales.exists({ name: "Launch sale" }))) {
     const now = new Date();
-    // 40% off every brief, not accessories (decisions.md §1.1).
+    // Every brief, not accessories (decisions.md §1.1).
     await deps.sales.create({
       name: "Launch sale",
-      percentOff: 40,
+      percentOff: sale.percentOff,
+      ...(sale.amountOffPaise ? { amountOffPaise: sale.amountOffPaise } : {}),
       productIds: ids.filter((p) => p.kind === "brief").map((p) => p._id),
       startsAt: now,
       endsAt: new Date(now.getTime() + (deps.saleDays ?? 30) * 24 * 3600 * 1000),
       active: true,
     });
     saleCreated = true;
+  } else {
+    // Re-seeding keeps the sale's dates and applies the current discount.
+    await deps.sales.updateOne({ name: "Launch sale" }, discount);
   }
   await deps.cache.invalidate();
   return { products: ids.length, newSkus, saleCreated };

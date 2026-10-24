@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { authApi, type AuthResponse } from "@/lib/api/auth";
 import { errorMessage, toApiError } from "@/lib/api/client";
-import { googleIdToken } from "@/lib/google";
 import { setSignedIn } from "@/lib/store";
 import { authInput } from "./AuthShell";
-import { EyeIcon, GoogleIcon } from "./icons";
+import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED } from "@/lib/features";
+import GoogleButton from "./GoogleButton";
+import { EyeIcon } from "./icons";
 import ResetPassword from "./ResetPassword";
 
 /**
@@ -32,10 +33,13 @@ export default function LoginForm({
   onDone,
   submitLabel = "Log in",
   showHeading = true,
+  onNewGoogleAccount,
 }: {
   onDone: () => void;
   submitLabel?: string;
   showHeading?: boolean;
+  /** "Continue with Google" created a new account: hand over to sign-up's onboarding. */
+  onNewGoogleAccount?: (res: AuthResponse) => void;
 }) {
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
@@ -49,20 +53,27 @@ export default function LoginForm({
   const [notRegistered, setNotRegistered] = useState(false);
 
   const errors = {
-    id: !isEmail(id) && !isMobile(id) ? "Enter your email or a 10-digit mobile number" : undefined,
+    id: EMAIL_AUTH_ENABLED
+      ? !isEmail(id) && !isMobile(id)
+        ? "Enter your email or a 10-digit mobile number"
+        : undefined
+      : !isMobile(id)
+        ? "Enter your 10-digit mobile number"
+        : undefined,
     password: !password ? "Enter your password" : undefined,
   };
   const show = (k: keyof typeof errors) => (submitted ? errors[k] : undefined);
 
-  async function finish(via: "form" | "google") {
+  async function finish(via: "form" | "google", googleToken?: string) {
     setBusy(via);
     setError(null);
     setNotRegistered(false);
     try {
       let res: AuthResponse;
-      if (via === "google") res = await authApi.google(await googleIdToken());
+      if (via === "google") res = await authApi.google(googleToken!);
       else res = await authApi.login(id.trim(), password, remember);
       setSignedIn(res.user);
+      if (res.isNew && onNewGoogleAccount) return onNewGoogleAccount(res);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -85,15 +96,10 @@ export default function LoginForm({
         </>
       )}
 
-      <button
-        type="button"
-        onClick={() => finish("google")}
-        disabled={busy !== null}
-        className="mt-7 flex w-full items-center justify-center gap-3 border border-ink/80 bg-white/60 py-3.5 text-[13px] hover:bg-white disabled:opacity-60"
-      >
-        <GoogleIcon />
-        {busy === "google" ? "Connecting…" : "Continue with Google"}
-      </button>
+      {/* Google sign-in: switched off for now (lib/features.ts). */}
+      {GOOGLE_AUTH_ENABLED && (
+        <GoogleButton className="mt-7" busy={busy === "google"} onToken={(token) => void finish("google", token)} />
+      )}
 
       <div className="my-6 flex items-center gap-4 text-xs text-muted">
         <span className="h-px flex-1 bg-line" />
@@ -111,12 +117,13 @@ export default function LoginForm({
         className="space-y-5 text-xs"
       >
         <label className="block text-ink/80">
-          Email or mobile number
+          {EMAIL_AUTH_ENABLED ? "Email or mobile number" : "Mobile number"}
           <input
             value={id}
             onChange={(e) => setId(e.target.value)}
-            autoComplete="username"
-            placeholder="you@email.com"
+            autoComplete={EMAIL_AUTH_ENABLED ? "username" : "tel"}
+            inputMode={EMAIL_AUTH_ENABLED ? undefined : "tel"}
+            placeholder={EMAIL_AUTH_ENABLED ? "you@email.com" : "98765 43210"}
             className={`${authInput} ${show("id") ? "border-accent" : "border-line focus:border-ink"}`}
           />
           {show("id") && <span className="mt-1 block text-accent">{show("id")}</span>}

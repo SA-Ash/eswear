@@ -11,8 +11,13 @@ export class SaleEvent {
   @Prop({ required: true })
   name: string;
 
+  /** Shown on badges ("31% OFF"); also the discount, unless amountOffPaise is set. */
   @Prop({ required: true, min: 1, max: 90 })
   percentOff: number;
+
+  /** A fixed amount off per pair instead (₹1,299 → ₹899 = 40 000 paise). Takes precedence over percentOff. */
+  @Prop({ min: 0 })
+  amountOffPaise?: number;
 
   @Prop({ type: [Types.ObjectId], default: [] })
   productIds: Types.ObjectId[];

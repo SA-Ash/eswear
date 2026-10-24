@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: "Is the steel layer safe against the skin?",
-    a: "The steel layer never touches you — it sits between the Pima cotton outer and a brushed cotton lining. The fabric is OEKO-TEX® Standard 100 certified.",
+    a: "The steel layer never touches you — it sits between the modal outer and a brushed cotton lining. The fabric is OEKO-TEX® Standard 100 certified.",
   },
   {
     q: "Why only the front panel?",
@@ -191,7 +191,7 @@ export default function SciencePage() {
             <p className="max-w-[520px] text-[13px] leading-relaxed text-white/75">
               The shield works on the Faraday principle: a conductive surface reflects electromagnetic waves
               instead of letting them pass. We place it only across the pouch and front pocket zone, so the
-              rest of the brief stays plain, breathable cotton.
+              rest of the brief stays plain, breathable modal.
             </p>
           </div>
           <ShieldLayers />

@@ -5,8 +5,8 @@ import { useState } from "react";
 
 const LAYERS = [
   {
-    name: "Outer · Pima cotton jersey",
-    body: "The surface you see and feel. 95% Pima cotton, 5% elastane for recovery.",
+    name: "Outer · Modal jersey",
+    body: "The surface you see and feel. 90% modal, 10% elastane for softness and recovery.",
   },
   {
     name: "Core · Stainless steel mesh",

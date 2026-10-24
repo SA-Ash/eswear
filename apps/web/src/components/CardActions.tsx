@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cartLineFor, getColor, getStyle, type ColorId, type Pack, type Size } from "@/lib/catalog";
 import { useStock } from "@/lib/live";
 import { addToCart, setCartQty, toggleWishlist, useCart, useWishlist } from "@/lib/store";
@@ -28,6 +28,11 @@ export default function CardActions({
   const [cartPlay, playCart] = useReplay();
   const [heartPlay, playHeart] = useReplay();
   const [dashing, setDashing] = useState(false);
+  // The quantity shown right away while the cart catches up (null = the cart's own).
+  const [shownQty, setShownQty] = useState<number | null>(null);
+  const wantedQty = useRef<number | null>(null);
+  const syncing = useRef(false);
+  const cartQty = useRef(0);
 
   useEffect(() => {
     if (!dashing) return;
@@ -38,7 +43,11 @@ export default function CardActions({
   const style = getStyle(slug)!;
   const colorName = getColor(color)!.name;
   const line = cartLineFor(slug, color, size, pack);
-  const qty = items.find((i) => i.id === line.id)?.qty ?? 0;
+  const serverQty = items.find((i) => i.id === line.id)?.qty ?? 0;
+  const qty = shownQty ?? serverQty;
+  useEffect(() => {
+    cartQty.current = serverQty;
+  }, [serverQty]);
   const saved = wishlist.some((w) => w.slug === slug && w.color === color && w.size === size);
   const soldOut = useStock(slug)(color, size).status === "out";
   const showStepper = qty > 0 && !dashing;
@@ -48,11 +57,35 @@ export default function CardActions({
     void toggleWishlist({ slug, color, size });
   }
 
+  // One request at a time until the cart matches the latest click.
+  async function syncQty() {
+    if (syncing.current) return;
+    syncing.current = true;
+    while (wantedQty.current !== null) {
+      const want = wantedQty.current;
+      wantedQty.current = null;
+      if (cartQty.current === 0 && want > 0) {
+        if (await addToCart(line, want)) cartQty.current = want;
+      } else {
+        await setCartQty(line.id, want);
+        cartQty.current = want;
+      }
+    }
+    syncing.current = false;
+    setShownQty(null);
+  }
+
+  function changeQty(n: number) {
+    setShownQty(n);
+    wantedQty.current = n;
+    void syncQty();
+  }
+
   function add() {
     if (dashing) return;
     playCart();
     setDashing(true);
-    void addToCart(line);
+    changeQty(qty + 1);
   }
 
   const stepBtn = "flex h-9 w-8 items-center justify-center text-base leading-none hover:text-ink/60";
@@ -79,7 +112,7 @@ export default function CardActions({
           <div className="flex w-full animate-fade-in items-center justify-between">
             <button
               type="button"
-              onClick={() => void setCartQty(line.id, qty - 1)}
+              onClick={() => changeQty(qty - 1)}
               aria-label={qty === 1 ? `Remove ${style.name} from cart` : "Decrease quantity"}
               className={stepBtn}
             >
@@ -90,7 +123,7 @@ export default function CardActions({
             </span>
             <button
               type="button"
-              onClick={() => void setCartQty(line.id, qty + 1)}
+              onClick={() => changeQty(Math.min(10, qty + 1))}
               aria-label="Increase quantity"
               className={stepBtn}
             >

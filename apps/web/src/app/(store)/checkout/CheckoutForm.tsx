@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/api/client";
 import { cartApi, checkoutApi, shippingApi } from "@/lib/api/shop";
 import { openRazorpay } from "@/lib/razorpay";
 import { COD_FEE, EXPRESS_FEE, STANDARD_FEE, quoteToSummary, type Shipping, type Summary } from "@/lib/pricing";
+import { COD_ENABLED, EXPRESS_DELIVERY_ENABLED, FREE_DELIVERY } from "@/lib/features";
 import { clearCheckoutDraft, getCheckoutDraft, saveCheckoutDraft, useHydrated } from "@/lib/checkout-draft";
 import {
   refreshAddresses,
@@ -45,7 +46,10 @@ const PAY_METHODS: { id: PayMethod; title: string; detail: string; badges?: stri
   { id: "netbanking", title: "Net banking", detail: "All major Indian banks", badges: ["SBI", "HDFC", "ICICI", "Axis"] },
   { id: "wallet", title: "Wallets", detail: "Paytm, Amazon Pay, Mobikwik" },
   { id: "emi", title: "EMI / Pay later", detail: "No-cost EMI on cards above ₹3,000 · Simpl, LazyPay" },
-  { id: "cod", title: "Cash on delivery", detail: `₹${COD_FEE} COD handling fee · not available on Refill Plans` },
+  // Cash on delivery: switched off for now (COD_ENABLED, lib/features.ts).
+  ...(COD_ENABLED
+    ? [{ id: "cod" as const, title: "Cash on delivery", detail: `₹${COD_FEE} COD handling fee · not available on Refill Plans` }]
+    : []),
   ...(TEST_PAYMENTS
     ? [{ id: "test" as const, title: "Test payment", detail: "Development only · simulates success or failure, no money moves", badges: ["DEV"] }]
     : []),
@@ -213,7 +217,7 @@ function CheckoutFormInner() {
   }, [signedIn, pinValid, addr.pin, items.length, coupon]);
   const options = delivery && delivery.pin === addr.pin.trim() ? delivery.result : null;
   const optionFor = (s: Shipping) => options?.options.find((o) => o.method === s);
-  const expressOffered = !options || !!optionFor("express");
+  const expressOffered = EXPRESS_DELIVERY_ENABLED && (!options || !!optionFor("express"));
   const codOffered = !hasRefill && (options ? options.codAvailable : true);
   // Express falls back to Standard where it isn't offered.
   const shipping: Shipping = expressOffered ? shippingChoice : "standard";
@@ -663,7 +667,13 @@ function CheckoutFormInner() {
               {delivery?.error && <p className="text-xs text-accent">{delivery.error}</p>}
               {(["standard", "express"] as const).filter((s) => s === "standard" || expressOffered).map((s) => {
                 const option = optionFor(s);
-                const fee = option ? option.fee / 100 : s === "express" ? EXPRESS_FEE : summary.freeDelivery ? 0 : STANDARD_FEE;
+                const fee = option
+                  ? option.fee / 100
+                  : FREE_DELIVERY || summary.freeDelivery
+                    ? 0
+                    : s === "express"
+                      ? EXPRESS_FEE
+                      : STANDARD_FEE;
                 const eta = option?.etaLabel ?? (today ? arrives(today, s) : null);
                 return (
                   <label

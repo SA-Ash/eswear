@@ -6,3 +6,18 @@
  * the API's checkout and this flag) and restart to bring every Refill screen back.
  */
 export const REFILL_ENABLED = process.env.NEXT_PUBLIC_REFILL_ENABLED === "true";
+
+/**
+ * Sign-in methods. The founder wants mobile number only for now: email and
+ * Google sign-in are built (and the API still supports them) but hidden.
+ * Flip these to bring them back.
+ */
+export const EMAIL_AUTH_ENABLED = false;
+export const GOOGLE_AUTH_ENABLED = false;
+/** Delivery & COD: the same switches as the API (FREE_DELIVERY, COD_ENABLED, EXPRESS_DELIVERY_ENABLED in .env). */
+export const FREE_DELIVERY = process.env.NEXT_PUBLIC_FREE_DELIVERY !== "false";
+export const COD_ENABLED = process.env.NEXT_PUBLIC_COD_ENABLED === "true";
+export const EXPRESS_DELIVERY_ENABLED = process.env.NEXT_PUBLIC_EXPRESS_DELIVERY_ENABLED === "true";
+
+/** Only the mobile number: sign-up opens straight on the phone step. */
+export const PHONE_ONLY_AUTH = !EMAIL_AUTH_ENABLED && !GOOGLE_AUTH_ENABLED;

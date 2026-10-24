@@ -369,24 +369,45 @@ export async function refreshWishlist(): Promise<void> {
   }
 }
 
+// Signed-in toggles: each click flips the heart at once (what the customer
+// wants), and one sync per item at a time brings the server in line with the
+// latest click. Rapid clicks never add the same item twice.
+const wishWanted = new Map<string, boolean>();
+const wishSyncing = new Set<string>();
+const wishKey = (i: Pick<WishlistItem, "slug" | "color" | "size">) => `${i.slug}/${i.color}/${i.size}`;
+
 export async function toggleWishlist(item: Pick<WishlistItem, "slug" | "color" | "size">): Promise<void> {
   if (!signedIn) {
     guestWishlistStore.set((ws) => (ws.some((w) => sameWish(w, item)) ? ws.filter((w) => !sameWish(w, item)) : [...ws, item]));
     return;
   }
-  const existing = serverWishlistStore.get()?.find((w) => sameWish(w, item));
+  const key = wishKey(item);
+  const shown = serverWishlistStore.get()?.find((w) => sameWish(w, item));
+  const want = !(wishWanted.get(key) ?? !!shown);
+  wishWanted.set(key, want);
+  serverWishlistStore.set((ws) =>
+    want ? (ws?.some((w) => sameWish(w, item)) ? ws : [...(ws ?? []), item]) : (ws?.filter((w) => !sameWish(w, item)) ?? null),
+  );
+  if (wishSyncing.has(key)) return; // the running sync picks up the new wish
+  wishSyncing.add(key);
+  // The server's copy (its id), as of before this click.
+  let serverId: string | null = shown?.id ?? null;
   try {
-    if (existing?.id) {
-      serverWishlistStore.set((ws) => ws?.filter((w) => w.id !== existing.id) ?? null);
-      await wishlistApi.remove(existing.id);
-    } else {
-      serverWishlistStore.set((ws) => [...(ws ?? []), item]);
-      await wishlistApi.add(skuOf(item));
+    while (wishWanted.get(key) !== (serverId !== null)) {
+      if (wishWanted.get(key)) serverId = (await wishlistApi.add(skuOf(item))).id;
+      else {
+        await wishlistApi.remove(serverId!);
+        serverId = null;
+      }
     }
   } catch (err) {
     setFlash(errorMessage(err));
+  } finally {
+    wishSyncing.delete(key);
+    wishWanted.delete(key);
   }
-  await refreshWishlist();
+  // Reload once nothing else is mid-sync, so other hearts don't flicker back.
+  if (wishSyncing.size === 0) await refreshWishlist();
 }
 
 export async function removeFromWishlist(item: WishlistItem): Promise<void> {

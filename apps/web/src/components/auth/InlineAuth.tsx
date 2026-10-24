@@ -2,6 +2,7 @@
 
 import { REFILL_ENABLED } from "@/lib/features";
 import { useState } from "react";
+import type { AuthResponse } from "@/lib/api/auth";
 import LoginForm from "./LoginForm";
 import SignupFlow from "./SignupFlow";
 
@@ -19,6 +20,8 @@ export default function InlineAuth({
   onDone: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  // A new account from "Continue with Google" on the log-in tab: finish its onboarding.
+  const [googleNew, setGoogleNew] = useState<AuthResponse | undefined>(undefined);
 
   return (
     <div className="max-w-[520px]">
@@ -34,11 +37,21 @@ export default function InlineAuth({
               Create account
             </button>
           </div>
-          <LoginForm onDone={onDone} submitLabel={loginLabel} showHeading={false} />
+          <LoginForm
+            onDone={onDone}
+            submitLabel={loginLabel}
+            showHeading={false}
+            onNewGoogleAccount={(res) => {
+              setGoogleNew(res);
+              setMode("signup");
+            }}
+          />
         </>
       )}
       {mode === "signup" && (
         <SignupFlow
+          key={googleNew ? "google" : "signup"}
+          googleStart={googleNew}
           includeAddress={false}
           onBack={() => setMode("login")}
           onDone={onDone}

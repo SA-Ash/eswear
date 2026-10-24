@@ -24,7 +24,7 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Eswear | RF-shielding boxer briefs",
   description:
-    "Silver-woven fabric that blocks radio-frequency exposure from the phone you carry all day.",
+    "Knitted stainless steel fabric that blocks radio-frequency exposure from the phone you carry all day.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { EMAIL_AUTH_ENABLED } from "@/lib/features";
 import { useEffect, useState } from "react";
 import { authApi, type OtpSent } from "@/lib/api/auth";
 import { toApiError } from "@/lib/api/client";
@@ -95,9 +96,11 @@ export default function ResetPassword({
           }}
           className="mt-6 space-y-5"
         >
-          <p className="text-[13px] text-ink/75">We&apos;ll send a 6-digit code to your email or phone.</p>
+          <p className="text-[13px] text-ink/75">
+            We&apos;ll send a 6-digit code to your {EMAIL_AUTH_ENABLED ? "email or phone" : "phone"}.
+          </p>
           <label className="block text-ink/80">
-            Email or mobile number
+            {EMAIL_AUTH_ENABLED ? "Email or mobile number" : "Mobile number"}
             <input
               value={target}
               onChange={(e) => setTarget(e.target.value)}

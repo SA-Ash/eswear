@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { type DeliveryOption, ErrorCode, PRICING_RULES, type Serviceability } from "@eswear/shared";
 import { AppException } from "../../common/errors/app.exception";
 import { RedisService } from "../../infra/redis/redis.module";
@@ -35,15 +36,16 @@ export class ShippingService {
     private readonly redis: RedisService,
     private readonly cart: CartService,
     private readonly pricing: PricingService,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   /** PIN check on the product page / checkout (public). Fees are the base rule. */
   async serviceability(pin: string, now = new Date()): Promise<Serviceability> {
     const svc = await this.check(pin);
     return this.present(pin, svc, now, {
-      standardFee: PRICING_RULES.standardDeliveryPaise,
-      freeOverPaise: PRICING_RULES.freeDeliveryMinPaise,
-      codAllowedForCart: true,
+      standardFee: this.cfg.FREE_DELIVERY ? 0 : PRICING_RULES.standardDeliveryPaise,
+      freeOverPaise: this.cfg.FREE_DELIVERY ? null : PRICING_RULES.freeDeliveryMinPaise,
+      codAllowedForCart: this.cfg.COD_ENABLED,
     });
   }
 
@@ -56,7 +58,8 @@ export class ShippingService {
     const { lines, couponCode } = await this.cart.toCheckoutLines(userId);
     const quote = await this.pricing.quote({ userId, lines, couponCode });
     return this.present(pin, svc, now, {
-      standardFee: lines.length ? quote.totals.delivery : PRICING_RULES.standardDeliveryPaise,
+      standardFee:
+        lines.length || this.cfg.FREE_DELIVERY ? quote.totals.delivery : PRICING_RULES.standardDeliveryPaise,
       freeOverPaise: null,
       codAllowedForCart: quote.codAllowed,
     });
@@ -134,8 +137,10 @@ export class ShippingService {
       };
     };
     const options = [option("standard", standard, fees.standardFee, STANDARD_SPREAD_DAYS)];
-    if (fast.days <= EXPRESS_MAX_DAYS && fast.days < standard.days) {
-      options.push(option("express", fast, PRICING_RULES.expressDeliveryPaise, 0));
+    if (this.cfg.EXPRESS_DELIVERY_ENABLED && fast.days <= EXPRESS_MAX_DAYS && fast.days < standard.days) {
+      options.push(
+        option("express", fast, this.cfg.FREE_DELIVERY ? 0 : PRICING_RULES.expressDeliveryPaise, 0),
+      );
     }
     return {
       pin,

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import GuestMenu from "./GuestMenu";
+import ProfileMenu from "./ProfileMenu";
 import HeaderSearch from "./HeaderSearch";
 import Logo from "./Logo";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { initials, useCart, useProfile, useSignedIn, useWishlist } from "@/lib/store";
+import { useCart, useSignedIn, useWishlist } from "@/lib/store";
 
 const NAV = [
   { href: "/", label: "Home" },
@@ -62,7 +63,6 @@ export default function Header() {
   const pathname = usePathname();
   const { count } = useCart();
   const wishlist = useWishlist();
-  const profile = useProfile();
   const signedIn = useSignedIn();
   const [open, setOpen] = useState(false);
 
@@ -116,18 +116,7 @@ export default function Header() {
             </svg>
           </IconLink>
           {signedIn ? (
-            <Link
-              href="/account"
-              aria-label="Account"
-              className={`flex items-center gap-2 rounded-full border p-0.5 transition-colors sm:pr-3.5 ${
-                pathname.startsWith("/account") ? "border-ink" : "border-line hover:border-ink"
-              }`}
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[10px] font-medium text-white">
-                {initials(profile)}
-              </span>
-              <span className="hidden text-xs text-ink sm:inline">{profile.firstName}</span>
-            </Link>
+            <ProfileMenu />
           ) : (
             <GuestMenu />
           )}

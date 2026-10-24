@@ -22,6 +22,9 @@ export async function seed(app: INestApplicationContext) {
     cache: app.get(CatalogCache),
     // Tests cover the whole range, not just what's on sale now.
     range: FULL_RANGE,
+    // Test amounts (₹899 sale price, 3-pack ₹2,427…) are written against this fixture MRP.
+    briefMrpPaise: 149_900,
+    launchSale: { percentOff: 40 },
   });
   await seedCoupons(model<Coupon>(app, Coupon.name));
   return result;

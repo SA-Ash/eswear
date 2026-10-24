@@ -8,7 +8,7 @@ import { COLORS, photoFor } from "@/lib/catalog";
 const STATS = [
   { value: "99%", label: "RF attenuation, 600 MHz–6 GHz" },
   { value: "100+", label: "Washes, shielding retained" },
-  { value: "Pima", label: "Cotton against the skin" },
+  { value: "Modal", label: "Soft against the skin" },
 ];
 
 export default function Home() {
@@ -23,7 +23,7 @@ export default function Home() {
             <em className="block">Your briefs should know that.</em>
           </h1>
           <p className="mt-8 max-w-sm text-[15px] leading-relaxed text-ink/80">
-            Silver-woven fabric that blocks radio-frequency exposure from the
+            Knitted stainless steel fabric that blocks radio-frequency exposure from the
             phone you carry all day, cut like the best boxer brief you already
             own.
           </p>
@@ -87,17 +87,17 @@ export default function Home() {
         className="grid scroll-mt-20 border-y border-line lg:grid-cols-2"
       >
         <ImagePlaceholder
-          label="Macro: silver-fiber weave"
+          label="Macro: knitted stainless steel mesh"
           className="min-h-[360px] lg:min-h-[640px]"
         />
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:px-20">
           <p className="eyebrow">The Science</p>
           <h2 className="mt-6 max-w-lg font-serif text-[clamp(2.5rem,4vw,3.75rem)] leading-[1.02]">
-            A Faraday layer, woven in where it matters.
+            A Faraday layer, knitted in where it matters.
           </h2>
           <p className="mt-8 max-w-md text-[15px] leading-relaxed text-ink/80">
-            A silver-plated polyamide panel sits between two layers of Pima
-            cotton across the pouch and front pocket line. It reflects
+            A knitted stainless steel panel sits between two layers of soft
+            modal across the pouch and front pocket line. It reflects
             radio-frequency energy away from the body and stays soft and
             breathable.
           </p>
