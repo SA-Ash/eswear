@@ -100,7 +100,7 @@ export default function Header() {
           </svg>
         </button>
 
-        <Logo preload className="h-7 sm:h-[30px]" />
+        <Logo preload className="h-6 sm:h-[30px]" />
 
         <div className="flex items-center justify-end gap-4 text-ink/80 lg:gap-5">
           <div className="hidden w-[210px] xl:block">{searchField}</div>
