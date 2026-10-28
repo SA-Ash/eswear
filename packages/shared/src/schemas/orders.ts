@@ -223,7 +223,7 @@ export const OrderSummarySchema = z.object({
   placedAt: z.string().nullable(),
   total: money,
   itemCount: z.number().int(),
-  /** "1 × Shield Long Brief · Black · 7" · M". */
+  /** "1 × Shielded Long Brief · Black · 7" · M". */
   summary: z.string(),
   firstItem: z.object({ slug: z.string(), color: z.string() }).nullable(),
 });

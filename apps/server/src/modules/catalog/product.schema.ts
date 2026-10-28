@@ -65,7 +65,7 @@ export class RatingSummary {
 }
 
 /**
- * `products`: one document per style (Shield Trunk, Boxer Brief, Long Brief,
+ * `products`: one document per style (Shielded Trunk, Boxer Brief, Long Brief,
  * wash bag) with its colours and variants embedded. Prices are MRP only;
  * PricingService (T09) applies sales and plans.
  * Indexes (migration): slug unique · variants.sku unique · { active, kind }.

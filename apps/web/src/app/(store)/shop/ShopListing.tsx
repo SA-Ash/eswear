@@ -96,8 +96,8 @@ export default function ShopListing() {
           {query
             ? `${products.length} ${products.length === 1 ? "result" : "results"} for “${params.get("q")}”`
             : INSEAMS.length > 1
-              ? "Three inseams, four colors. Every pair shields."
-              : `${COLORS.length} colours, sizes ${SIZES[0]} to ${SIZES[SIZES.length - 1]}. Every pair shields.`}
+              ? "Three inseams, four colors. Every pair is shielded."
+              : `${COLORS.length} colours, sizes ${SIZES[0]} to ${SIZES[SIZES.length - 1]}. Every pair is shielded.`}
         </p>
         <label className="flex items-center gap-1 text-muted">
           Sort:
@@ -221,7 +221,7 @@ export default function ShopListing() {
                     price={label.price}
                     mrp={label.mrp}
                     badge={label.badge}
-                    imageLabel={`${color.name} ${style.name.replace("Shield ", "").toLowerCase()}`}
+                    imageLabel={`${color.name} ${style.name.replace("Shielded ", "").toLowerCase()}`}
                     imageSrc={photoFor(color.id)}
                     extra={<CardSizes slug={style.slug} color={color.id} />}
                     actions={

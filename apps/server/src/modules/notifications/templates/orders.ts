@@ -5,7 +5,7 @@ import type { NotificationTemplate } from "./template.types";
 export interface OrderMessageData {
   firstName: string;
   orderNumber: string;
-  /** "Shield Boxer Brief · 3-pack + 1 more". */
+  /** "Shielded Boxer Brief · 3-pack + 1 more". */
   itemsSummary: string;
   /** "₹2,491". */
   total: string;

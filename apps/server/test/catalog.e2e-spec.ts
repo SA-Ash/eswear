@@ -78,7 +78,7 @@ describe("T08 catalog & inventory", () => {
       ]);
       const boxer = body.items[1];
       expect(boxer).toMatchObject({
-        name: "Shield Boxer Brief",
+        name: "Shielded Boxer Brief",
         kind: "brief",
         inseam: 5,
         mrpPaise: 149900,
@@ -134,7 +134,7 @@ describe("T08 catalog & inventory", () => {
       expect(map.size).toBe(2);
       expect(map.get(BLK_M)).toMatchObject({
         slug: "shield-boxer-brief",
-        name: "Shield Boxer Brief",
+        name: "Shielded Boxer Brief",
         mrpPaise: 149900,
         hsn: "6107",
         color: "black",

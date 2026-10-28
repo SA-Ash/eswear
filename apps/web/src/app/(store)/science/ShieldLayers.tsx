@@ -28,7 +28,7 @@ export default function ShieldLayers() {
       <div className="relative aspect-square w-full overflow-hidden bg-[#e9e7e1]">
         <Image
           src="/products/black.jpg"
-          alt="Shield Boxer Brief with the shielded zone marked"
+          alt="Shielded Boxer Brief with the shielded zone marked"
           fill
           sizes="(min-width: 1024px) 45vw, 100vw"
           className="object-cover"

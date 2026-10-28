@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { errorMessage } from "@/lib/api/client";
 import { contentApi, useApi } from "@/lib/content";
 
 // Lab table, report download and FAQs from the API (T18). The page renders the
@@ -44,48 +42,21 @@ export function LabResultsTable({ fallback }: { fallback: StaticResult[] }) {
   );
 }
 
-/** Opens the latest lab report (a short-lived signed link). */
+/** The CSIR-NPL shielding test report (static PDF in public/reports). */
+export const LAB_REPORT_URL = "/reports/npl-shielding-test-report.pdf";
+
 export function LabReportButton() {
-  const reports = useApi(contentApi.labReports);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const report = reports?.[0];
-  if (!report) return null;
-
-  async function open() {
-    // Open the tab inside the click (pop-up blockers), then point it at the signed link.
-    const tab = window.open("", "_blank");
-    setBusy(true);
-    setError("");
-    try {
-      const { url } = await contentApi.labReportUrl(report!.id);
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = url;
-      } else window.location.assign(url);
-    } catch (err) {
-      tab?.close();
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="mt-6">
-      <button
-        type="button"
-        onClick={open}
-        disabled={busy}
-        className="border border-ink px-6 py-3.5 text-xs hover:bg-ink hover:text-white disabled:opacity-60"
+      <a
+        href={LAB_REPORT_URL}
+        target="_blank"
+        rel="noopener"
+        download="ØSwear-CSIR-NPL-Test-Report.pdf"
+        className="inline-block border border-ink px-6 py-3.5 text-xs hover:bg-ink hover:text-white"
       >
-        {busy ? "Opening…" : `Download lab report (${report.standard}, PDF)`}
-      </button>
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-accent">
-          {error}
-        </p>
-      )}
+        Download lab report (CSIR-NPL, PDF)
+      </a>
     </div>
   );
 }

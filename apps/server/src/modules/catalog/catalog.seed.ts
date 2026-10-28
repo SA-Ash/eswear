@@ -28,21 +28,21 @@ const COLORS: Record<ColorId, { name: string; hex: string; photo?: string }> = {
 const STYLES: Record<Inseam, { slug: string; name: string; description: string; popularity: number }> = {
   3: {
     slug: "shield-trunk",
-    name: "Shield Trunk",
+    name: "Shielded Trunk",
     popularity: 1,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
   },
   5: {
     slug: "shield-boxer-brief",
-    name: "Shield Boxer Brief",
+    name: "Shielded Boxer Brief",
     popularity: 2,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
   },
   7: {
     slug: "shield-long-brief",
-    name: "Shield Long Brief",
+    name: "Shielded Long Brief",
     popularity: 3,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
@@ -56,7 +56,7 @@ const ACCORDIONS = [
   },
   {
     title: "Fabric & care",
-    body: "Outer: 90% modal, 10% elastane. Shield panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
+    body: "Outer: 90% modal, 10% elastane. Shielded panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
   },
   {
     title: "Fit & sizing",
@@ -134,7 +134,7 @@ export function seedProducts(
         })),
       ),
       popularity: style.popularity,
-      keywords: `boxer brief underwear ${inseam} inch ${inseam}" inseam ${colors.map((c) => COLORS[c].name).join(" ")} rf shield`,
+      keywords: `boxer brief underwear ${inseam} inch ${inseam}" inseam ${colors.map((c) => COLORS[c].name).join(" ")} rf shield shielded`,
       sellsInPacks: true,
       active: range.inseams.includes(inseam),
     };
@@ -143,7 +143,7 @@ export function seedProducts(
     slug: "wash-bag",
     name: "Wash bag",
     kind: "accessory" as const,
-    description: "Mesh, protects the shield panel in the machine.",
+    description: "Mesh, protects the shielded panel in the machine.",
     accordions: [],
     images: [],
     mrpPaise: WASH_BAG_MRP_PAISE,

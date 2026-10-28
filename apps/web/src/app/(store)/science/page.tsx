@@ -3,15 +3,15 @@ import Image from "next/image";
 import Link from "next/link";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import ShieldLayers from "./ShieldLayers";
-import { LabReportButton, LabResultsTable, ScienceFaqs } from "./ScienceLive";
+import { LAB_REPORT_URL, LabReportButton, LabResultsTable, ScienceFaqs } from "./ScienceLive";
 
 export const metadata: Metadata = { title: "The Science | Eswear" };
 
 const STATS = [
-  { value: "99%", label: "Average RF attenuation in lab testing" },
-  { value: "5 bands", label: "2G, 3G, 4G LTE, 5G and Wi-Fi · 600 MHz–6 GHz" },
-  { value: "100+", label: "Washes with shielding retained" },
-  { value: "ASTM D4935", label: "Independent test standard" },
+  { value: "99%", label: "Average RF signal blocked in lab testing" },
+  { value: "4 bands", label: "900 MHz to 3.3 GHz · 2G, 4G, Wi-Fi and 5G" },
+  { value: "30 dB", label: "Shielding effectiveness at 3.3 GHz (5G)" },
+  { value: "CSIR-NPL", label: "National Physical Laboratory, New Delhi" },
 ];
 
 const PROBLEM = [
@@ -21,39 +21,39 @@ const PROBLEM = [
   { value: "1 bar", label: "Weak signal makes the phone transmit at higher power" },
 ];
 
-// Share of RF signal passing through the fabric. Placeholder figures until the lab report is in.
+// Share of RF signal passing through the fabric. Shielded: CSIR-NPL report 25050124/D#6.03a/T-013
+// (passing = 10^(−dB/10)). The cotton reference is illustrative, not measured.
 const COMPARISON = [
   {
     title: "Regular cotton brief",
     tag: "Reference",
     highlight: false,
     rows: [
-      { band: "LTE 700 MHz", pass: 98 },
-      { band: "4G 1.9 GHz", pass: 97 },
-      { band: "5G 3.5 GHz", pass: 96 },
+      { band: "900 MHz · 2G/4G", pass: 98 },
+      { band: "2.4 GHz · Wi-Fi", pass: 97 },
+      { band: "3.3 GHz · 5G", pass: 96 },
     ],
   },
   {
-    title: "Eswear Shield Brief",
+    title: "Eswear Shielded Brief",
     tag: "Shielded zone",
     highlight: true,
     rows: [
-      { band: "LTE 700 MHz", pass: 0.01 },
-      { band: "4G 1.9 GHz", pass: 0.02 },
-      { band: "5G 3.5 GHz", pass: 0.08 },
+      { band: "900 MHz · 2G/4G", pass: 1.12 },
+      { band: "2.4 GHz · Wi-Fi", pass: 0.65 },
+      { band: "3.3 GHz · 5G", pass: 0.1 },
     ],
   },
 ];
 
 const RESULTS = [
-  { band: "700 MHz · LTE", attenuation: "−42 dB", blocked: "99.99%" },
-  { band: "1.9 GHz · 4G", attenuation: "−38 dB", blocked: "99.98%" },
-  { band: "2.4 GHz · Wi-Fi", attenuation: "−35 dB", blocked: "99.97%" },
-  { band: "3.5 GHz · 5G", attenuation: "−31 dB", blocked: "99.92%" },
-  { band: "5.8 GHz · Wi-Fi", attenuation: "−27 dB", blocked: "99.80%" },
+  { band: "900 MHz · 2G/4G", attenuation: "−19.5 dB", blocked: "98.88%" },
+  { band: "1200 MHz · L-band", attenuation: "−18.7 dB", blocked: "98.65%" },
+  { band: "2400 MHz · Wi-Fi", attenuation: "−21.9 dB", blocked: "99.35%" },
+  { band: "3300 MHz · 5G", attenuation: "−30 dB", blocked: "99.90%" },
 ];
 
-const CERTIFICATIONS = ["ASTM D4935", "OEKO-TEX® 100", "100-wash tested"];
+const CERTIFICATIONS = ["CSIR-NPL tested", "TEM cell method", "Report 25050124/D#6.03a/T-013"];
 
 // Peer-reviewed papers first. Summaries are kept to what each paper concludes.
 const SOURCES = [
@@ -67,7 +67,8 @@ const SOURCES = [
   },
   {
     source: "Environ Int · 2024 · Kenny et al.",
-    title: "The effects of radiofrequency exposure on male fertility: a systematic review with dose-response meta-analysis",
+    title:
+      "The effects of radiofrequency exposure on male fertility: a systematic review with dose-response meta-analysis",
     finding:
       "A WHO-commissioned review of 9 human studies. It rates the evidence as very uncertain and calls for more rigorous studies with better exposure measurement.",
     href: "https://pubmed.ncbi.nlm.nih.gov/38880061/",
@@ -76,14 +77,16 @@ const SOURCES = [
   {
     source: "WHO · IARC · 2011",
     title: "Classification of RF electromagnetic fields",
-    finding: "IARC classified radiofrequency electromagnetic fields as possibly carcinogenic to humans (Group 2B).",
+    finding:
+      "IARC classified radiofrequency electromagnetic fields as possibly carcinogenic to humans (Group 2B).",
     href: "https://www.iarc.who.int/wp-content/uploads/2018/07/pr208_E.pdf",
     cta: "Read source",
   },
   {
     source: "FCC",
     title: "Specific Absorption Rate (SAR) for cell phones",
-    finding: "How phone RF exposure limits are measured, and why tests use a separation distance from the body.",
+    finding:
+      "How phone RF exposure limits are measured, and why tests use a separation distance from the body.",
     href: "https://www.fcc.gov/general/specific-absorption-rate-sar-cellular-telephones",
     cta: "Read source",
   },
@@ -92,7 +95,7 @@ const SOURCES = [
 const FAQ = [
   {
     q: "Does it affect my phone signal?",
-    a: "No. The shield sits between your phone and your body, not around the phone. Signal to the tower is unaffected.",
+    a: "No. The shielded panel sits between your phone and your body, not around the phone. Signal to the tower is unaffected.",
   },
   {
     q: "Does the shielding wash out?",
@@ -124,7 +127,7 @@ export default function SciencePage() {
         <p className="eyebrow">The Science</p>
         <h1 className="mx-auto mt-6 max-w-[900px] font-serif text-[clamp(3rem,7vw,6rem)] leading-[0.95] tracking-[-0.01em]">
           Your phone is always <br className="hidden sm:block" />
-          on. <em>So is our shield.</em>
+          on. <em>So is our shielded brief.</em>
         </h1>
         <p className="mx-auto mt-8 max-w-[480px] text-[15px] leading-relaxed text-ink/80">
           Every Eswear brief carries a three-layer panel with a stainless steel core, built to reflect the
@@ -134,12 +137,15 @@ export default function SciencePage() {
           <Link href="/shop" className="bg-ink px-8 py-4 text-[13px] text-white hover:bg-ink/85">
             Shop boxer briefs
           </Link>
-          <Link
-            href="#lab-results"
+          <a
+            href={LAB_REPORT_URL}
+            target="_blank"
+            rel="noopener"
+            download="ØSwear-CSIR-NPL-Test-Report.pdf"
             className="border border-ink px-8 py-4 text-[13px] hover:bg-ink hover:text-white"
           >
             Download lab report
-          </Link>
+          </a>
         </div>
 
         <dl className="mt-20 grid border-y border-line text-left sm:grid-cols-2 lg:grid-cols-4">
@@ -189,9 +195,9 @@ export default function SciencePage() {
               </h2>
             </div>
             <p className="max-w-[520px] text-[13px] leading-relaxed text-white/75">
-              The shield works on the Faraday principle: a conductive surface reflects electromagnetic waves
-              instead of letting them pass. We place it only across the pouch and front pocket zone, so the
-              rest of the brief stays plain, breathable modal.
+              The shielded panel works on the Faraday principle: a conductive surface reflects electromagnetic
+              waves instead of letting them pass. We place it only across the pouch and front pocket zone, so
+              the rest of the brief stays plain, breathable modal.
             </p>
           </div>
           <ShieldLayers />
@@ -212,7 +218,9 @@ export default function SciencePage() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-[13px]">{c.title}</h3>
-                <span className={`font-mono text-[10px] uppercase tracking-[0.12em] ${c.highlight ? "text-accent" : "text-muted"}`}>
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-[0.12em] ${c.highlight ? "text-accent" : "text-muted"}`}
+                >
                   {c.tag}
                 </span>
               </div>
@@ -241,15 +249,21 @@ export default function SciencePage() {
         <ImagePlaceholder label="Lab test setup photo" className="min-h-[360px] lg:min-h-[560px]" />
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:px-12">
           <Eyebrow n="04" label="Lab results" />
-          <h2 className="mt-4 font-serif text-[clamp(2.25rem,3.5vw,3rem)] leading-tight">Independently tested</h2>
+          <h2 className="mt-4 font-serif text-[clamp(2.25rem,3.5vw,3rem)] leading-tight">
+            Independently tested
+          </h2>
           <p className="mt-4 max-w-lg text-xs leading-relaxed text-muted">
-            Shielding effectiveness per ASTM D4935, measured on new fabric and again after 100 wash cycles.
-            Figures are placeholders until your lab report is in.
+            Shielding effectiveness of the fabric, measured by CSIR-National Physical Laboratory, New Delhi,
+            in a TEM cell (report 25050124/D#6.03a/T-013, June 2025). Uncertainty ±1.0 dB (±1.5 dB at 3.3
+            GHz).
           </p>
           <LabResultsTable fallback={RESULTS} />
           <ul className="mt-6 flex flex-wrap gap-2">
             {CERTIFICATIONS.map((c) => (
-              <li key={c} className="border border-ink/60 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.08em]">
+              <li
+                key={c}
+                className="border border-ink/60 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.08em]"
+              >
                 {c}
               </li>
             ))}
@@ -263,7 +277,9 @@ export default function SciencePage() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <Eyebrow n="05" label="The research" />
-            <h2 className="mt-4 font-serif text-[clamp(2.5rem,4.5vw,3.75rem)] leading-none">Further reading</h2>
+            <h2 className="mt-4 font-serif text-[clamp(2.5rem,4.5vw,3.75rem)] leading-none">
+              Further reading
+            </h2>
           </div>
           <p className="max-w-[300px] text-xs leading-relaxed text-ink/80">
             Research on mobile phone RF exposure is ongoing. These are the sources we point customers to.
@@ -300,7 +316,7 @@ export default function SciencePage() {
       {/* CTA */}
       <section className="grid lg:grid-cols-2">
         <div className="flex flex-col justify-center bg-surface px-6 py-20 md:px-14">
-          <h2 className="font-serif text-[clamp(2.75rem,5vw,4rem)] leading-none">Wear the shield.</h2>
+          <h2 className="font-serif text-[clamp(2.75rem,5vw,4rem)] leading-none">Get shielded.</h2>
           <p className="mt-5 text-[13px] text-ink/80">Three colours, sizes S to XXL, 60-night wear trial.</p>
           <Link
             href="/shop"
@@ -312,7 +328,7 @@ export default function SciencePage() {
         <div className="relative min-h-[360px] lg:min-h-[520px]">
           <Image
             src="/products/black.jpg"
-            alt="Black Shield Boxer Brief"
+            alt="Black Shielded Boxer Brief"
             fill
             sizes="(min-width: 1024px) 50vw, 100vw"
             className="object-cover"

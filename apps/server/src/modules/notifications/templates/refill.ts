@@ -5,7 +5,7 @@ export interface RefillMessageData {
   firstName: string;
   /** "Nov 14". */
   shipDate: string;
-  /** "3 × Shield Boxer Brief · Black, Graphite, Navy". */
+  /** "3 × Shielded Boxer Brief · Black, Graphite, Navy". */
   boxSummary: string;
   /** "₹2,292". */
   total: string;

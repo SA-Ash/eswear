@@ -11,7 +11,7 @@ const PILLARS = [
     n: "01",
     label: "The product",
     title: "One brief, done properly",
-    body: "One brief in three colours and five sizes, S to XXL. A stainless steel shield across the front panel, soft modal everywhere else.",
+    body: "One brief in three colours and five sizes, S to XXL. A shielded stainless steel layer across the front panel, soft modal everywhere else.",
   },
   {
     n: "02",
@@ -43,7 +43,7 @@ const TIMELINE = [
   { year: "2023", title: "The idea", body: "First shielding fabric samples sourced and tested." },
   { year: "2024", title: "The fabric", body: "Three-layer panel with a stainless steel core finalised." },
   // Refill Plan is switched off for now (lib/features.ts).
-  { year: "2025", title: "The launch", body: REFILL_ENABLED ? "Shield Boxer Brief and the Refill Plan go live." : "The Shield Boxer Brief goes live." },
+  { year: "2025", title: "The launch", body: REFILL_ENABLED ? "Shielded Boxer Brief and the Refill Plan go live." : "The Shielded Boxer Brief goes live." },
   { year: "2026", title: "Today", body: "Growing from Hyderabad under eShieldz Healthcare Technologies." },
 ];
 
@@ -68,7 +68,7 @@ export default function AboutPage() {
         <div className="relative mt-14 aspect-[16/9] overflow-hidden bg-surface lg:aspect-[21/10]">
           <Image
             src="/products/black.jpg"
-            alt="Close-up of the black Shield Boxer Brief"
+            alt="Close-up of the black Shielded Boxer Brief"
             fill
             preload
             sizes="(min-width: 1440px) 1330px, 100vw"
@@ -140,7 +140,7 @@ export default function AboutPage() {
 
         <div className="mt-20 grid gap-4 md:grid-cols-2">
           <Link href="/science" className="group border border-ink p-7 transition-colors hover:bg-white/60">
-            <h3 className="font-serif text-3xl">How the shield works</h3>
+            <h3 className="font-serif text-3xl">How the shielded panel works</h3>
             <p className="mt-3 text-xs text-ink/75">Layers, lab results and the research.</p>
             <span className="link-underline mt-5 inline-block text-xs">Read The Science</span>
           </Link>

@@ -91,7 +91,7 @@ describe("T12 checkout & payments", () => {
     expect(o!.timeline.map((e) => e.status).slice(0, 2)).toEqual(["pending_payment", "paid"]);
     expect(o!.items[0]).toMatchObject({
       lineId: "L1",
-      title: "Shield Trunk",
+      title: "Shielded Trunk",
       total: 89_900,
       picks: [{ sku }],
     });

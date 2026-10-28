@@ -149,7 +149,7 @@ describe("T10 cart & wishlist", () => {
         expect.objectContaining({
           sku,
           code: "low_stock",
-          message: "Only 2 left of Shield Long Brief Navy S",
+          message: "Only 2 left of Shielded Long Brief Navy S",
         }),
       ]);
     });
@@ -196,7 +196,7 @@ describe("T10 cart & wishlist", () => {
       expect(a.body).toMatchObject({
         sku: BLK,
         slug: "shield-boxer-brief",
-        name: "Shield Boxer Brief",
+        name: "Shielded Boxer Brief",
         colorName: "Black",
         size: "M",
         stock: "in_stock",
@@ -257,7 +257,7 @@ describe("T10 cart & wishlist", () => {
       const pub = await client(t).get(`/wishlists/shared/${share.body.token}`).expect(200);
       expect(pub.body.ownerName).toBe("Marcus K.");
       expect(pub.body.items).toEqual([
-        expect.objectContaining({ sku: NVY, name: "Shield Boxer Brief", price: expect.any(Object) }),
+        expect.objectContaining({ sku: NVY, name: "Shielded Boxer Brief", price: expect.any(Object) }),
       ]);
       expect(pub.body.items[0]).not.toHaveProperty("id");
       await client(t).get("/wishlists/shared/nope").expect(404);

@@ -1,7 +1,7 @@
 import type { FaqDoc, LabResultDoc, TipDoc } from "./content.schema";
 
-// Seed content (matches the storefront copy). Lab figures are placeholders
-// until the real test report is in (decisions.md §6).
+// Seed content (matches the storefront copy). Lab figures: CSIR-NPL test report
+// 25050124/D#6.03a/T-013 (30.06.2025); blocked = 1 − 10^(−dB/10).
 
 export const SEED_TIPS: TipDoc[] = [
   {
@@ -94,7 +94,7 @@ export const SEED_FAQS: FaqDoc[] = [
     order: 1,
     question: "Does it affect my phone signal?",
     answer:
-      "No. The shield sits between your phone and your body, not around the phone. Signal to the tower is unaffected.",
+      "No. The shielded panel sits between your phone and your body, not around the phone. Signal to the tower is unaffected.",
   },
   {
     page: "science",
@@ -141,43 +141,35 @@ export const SEED_FAQS: FaqDoc[] = [
 
 export const SEED_LAB_RESULTS: LabResultDoc[] = [
   {
-    band: "LTE",
-    frequencyLabel: "700 MHz",
-    attenuationDb: -42,
-    blockedPct: 99.99,
+    band: "2G/4G",
+    frequencyLabel: "900 MHz",
+    attenuationDb: -19.5,
+    blockedPct: 98.88,
     condition: "new",
     order: 1,
   },
   {
-    band: "4G",
-    frequencyLabel: "1.9 GHz",
-    attenuationDb: -38,
-    blockedPct: 99.98,
+    band: "L-band",
+    frequencyLabel: "1200 MHz",
+    attenuationDb: -18.7,
+    blockedPct: 98.65,
     condition: "new",
     order: 2,
   },
   {
     band: "Wi-Fi",
-    frequencyLabel: "2.4 GHz",
-    attenuationDb: -35,
-    blockedPct: 99.97,
+    frequencyLabel: "2400 MHz",
+    attenuationDb: -21.9,
+    blockedPct: 99.35,
     condition: "new",
     order: 3,
   },
   {
     band: "5G",
-    frequencyLabel: "3.5 GHz",
-    attenuationDb: -31,
-    blockedPct: 99.92,
+    frequencyLabel: "3300 MHz",
+    attenuationDb: -30,
+    blockedPct: 99.9,
     condition: "new",
     order: 4,
-  },
-  {
-    band: "Wi-Fi",
-    frequencyLabel: "5.8 GHz",
-    attenuationDb: -27,
-    blockedPct: 99.8,
-    condition: "new",
-    order: 5,
   },
 ];

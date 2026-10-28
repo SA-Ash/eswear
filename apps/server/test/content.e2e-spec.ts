@@ -98,7 +98,7 @@ describe("T18 content, support and search", () => {
     expect(science.body.items.length).toBeGreaterThan(0);
     expect(science.body.items.every((f: { page: string }) => f.page === "science")).toBe(true);
     const results = await client(t).get("/lab-results").expect(200);
-    expect(results.body.items.length).toBe(5);
+    expect(results.body.items.length).toBe(4);
     const reports = await client(t).get("/lab-reports").expect(200);
     expect(reports.body.items).toHaveLength(1);
     const link = await client(t).get(`/lab-reports/${reports.body.items[0].id}`).expect(200);

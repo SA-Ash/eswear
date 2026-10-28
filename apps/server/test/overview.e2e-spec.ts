@@ -134,7 +134,7 @@ describe("T19 overview & back-in-stock", () => {
 
     await restock(SAND_L, 4);
     await waitFor(() => emailsTo(emails[0]!).length > 0 && emailsTo(emails[1]!).length > 0);
-    expect(emailsTo(emails[0]!)[0]!.subject).toBe("Back in stock: Shield Boxer Brief · Sand · L");
+    expect(emailsTo(emails[0]!)[0]!.subject).toBe("Back in stock: Shielded Boxer Brief · Sand · L");
     expect(emailsTo(emails[0]!)[0]!.text).toContain("/products/shield-boxer-brief?color=sand&size=L");
 
     const after = (await a.get("/me/wishlist")).body.items.find((i: { sku: string }) => i.sku === SAND_L);

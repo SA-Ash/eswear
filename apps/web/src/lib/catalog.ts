@@ -47,21 +47,21 @@ export type Style = {
 const ALL_STYLES: Style[] = [
   {
     slug: "shield-trunk",
-    name: "Shield Trunk",
+    name: "Shielded Trunk",
     inseam: 3,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Our shortest cut.",
   },
   {
     slug: "shield-boxer-brief",
-    name: "Shield Boxer Brief",
+    name: "Shielded Boxer Brief",
     inseam: 5,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband.",
   },
   {
     slug: "shield-long-brief",
-    name: "Shield Long Brief",
+    name: "Shielded Long Brief",
     inseam: 7,
     description:
       "Soft modal outer, a knitted stainless steel shielding panel across the pouch and front pocket zone, flat seams and a brushed waistband. Extra leg for zero ride-up.",
@@ -124,7 +124,7 @@ export function formatPrice(n: number) {
 export const WASH_BAG = {
   id: "wash-bag",
   title: "Wash bag",
-  detail: "Mesh, protects the shield panel in the machine",
+  detail: "Mesh, protects the shielded panel in the machine",
   unitPrice: 199,
 };
 
@@ -167,7 +167,7 @@ export function galleryFor(color: ColorId): GalleryImage[] {
   return [
     { label: "Front, on model", src: COLOR_PHOTOS[color] },
     { label: "In the box", src: "/products/packaging.jpg" },
-    { label: "Shield panel detail" },
+    { label: "Shielded panel detail" },
   ];
 }
 

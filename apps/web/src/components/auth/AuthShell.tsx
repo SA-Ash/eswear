@@ -9,7 +9,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="relative hidden lg:block">
         <Image
           src="/products/black.jpg"
-          alt="Black Shield Boxer Brief"
+          alt="Black Shielded Boxer Brief"
           fill
           preload
           sizes="55vw"

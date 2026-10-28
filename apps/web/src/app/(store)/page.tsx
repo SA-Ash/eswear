@@ -19,19 +19,14 @@ export default function Home() {
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:py-24">
           <p className="eyebrow">RF-shielding boxer briefs</p>
           <h1 className="mt-6 max-w-[560px] font-serif text-[clamp(3rem,6.2vw,5.75rem)] leading-[0.95] tracking-[-0.01em]">
-            Your phone lives in your pocket.{" "}
-            <em className="block">Your briefs should know that.</em>
+            Your phone lives in your pocket. <em className="block">Your briefs should know that.</em>
           </h1>
           <p className="mt-8 max-w-sm text-[15px] leading-relaxed text-ink/80">
-            Knitted stainless steel fabric that blocks radio-frequency exposure from the
-            phone you carry all day, cut like the best boxer brief you already
-            own.
+            Knitted stainless steel fabric that blocks radio-frequency exposure from the phone you carry all
+            day, cut like the best boxer brief you already own.
           </p>
           <div className="mt-8 flex flex-wrap gap-2">
-            <Link
-              href="/shop"
-              className="bg-ink px-8 py-4 text-[13px] text-white hover:bg-ink/85"
-            >
+            <Link href="/shop" className="bg-ink px-8 py-4 text-[13px] text-white hover:bg-ink/85">
               Shop boxer briefs
             </Link>
             <Link
@@ -56,10 +51,10 @@ export default function Home() {
         />
       </section>
 
-      {/* The Shield Brief */}
+      {/* The Shielded Brief */}
       <section className="mx-auto max-w-[1440px] px-6 py-24 md:px-14">
         <div className="mb-10 flex items-end justify-between">
-          <h2 className="font-serif text-5xl">The Shield Brief</h2>
+          <h2 className="font-serif text-5xl">The Shielded Brief</h2>
           <Link href="/shop" className="link-underline text-[13px]">
             View all
           </Link>
@@ -70,7 +65,7 @@ export default function Home() {
               key={c.id}
               slug="shield-boxer-brief"
               href={`/products/shield-boxer-brief?color=${c.id}`}
-              name="Shield Boxer Brief"
+              name="Shielded Boxer Brief"
               meta={`${c.name} · 5"`}
               imageLabel={`${c.name} flat-lay`}
               imageSrc={photoFor(c.id)}
@@ -82,10 +77,7 @@ export default function Home() {
       </section>
 
       {/* The Science */}
-      <section
-        id="science"
-        className="grid scroll-mt-20 border-y border-line lg:grid-cols-2"
-      >
+      <section id="science" className="grid scroll-mt-20 border-y border-line lg:grid-cols-2">
         <ImagePlaceholder
           label="Macro: knitted stainless steel mesh"
           className="min-h-[360px] lg:min-h-[640px]"
@@ -96,14 +88,17 @@ export default function Home() {
             A Faraday layer, knitted in where it matters.
           </h2>
           <p className="mt-8 max-w-md text-[15px] leading-relaxed text-ink/80">
-            A knitted stainless steel panel sits between two layers of soft
-            modal across the pouch and front pocket line. It reflects
-            radio-frequency energy away from the body and stays soft and
-            breathable.
+            A knitted stainless steel panel sits between two layers of soft modal across the pouch and front
+            pocket line. It reflects radio-frequency energy away from the body and stays soft and breathable.
           </p>
-          <Link href="/science#lab-results" className="link-underline mt-8 self-start text-[13px]">
+          <a
+            href="/reports/npl-shielding-test-report.pdf"
+            target="_blank"
+            rel="noopener"
+            className="link-underline mt-8 self-start text-[13px]"
+          >
             Read the lab report
-          </Link>
+          </a>
         </div>
       </section>
 

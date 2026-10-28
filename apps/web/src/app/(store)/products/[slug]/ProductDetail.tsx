@@ -34,7 +34,7 @@ const ACCORDION = [
   },
   {
     title: "Fabric & care",
-    body: "Outer: 90% modal, 10% elastane. Shield panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
+    body: "Outer: 90% modal, 10% elastane. Shielded panel: knitted stainless steel mesh. Machine wash cold in the mesh wash bag, tumble dry low. No bleach or fabric softener — they coat the steel fibres. Shielding is tested to 100+ washes.",
   },
   {
     title: "Fit & sizing",

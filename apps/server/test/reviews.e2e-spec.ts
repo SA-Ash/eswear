@@ -105,7 +105,7 @@ describe("T17 reviews", () => {
     expect(list.items[0]).toMatchObject({
       id: posted.body.id,
       verified: true,
-      productName: "Shield Boxer Brief",
+      productName: "Shielded Boxer Brief",
     });
     expect(await productRating()).toMatchObject({
       avg: 5,

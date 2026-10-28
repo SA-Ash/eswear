@@ -172,6 +172,10 @@ export class ContentService {
     for (const t of SEED_TIPS) await this.tips.updateOne({ slug: t.slug }, { $set: t }, { upsert: true });
     for (const f of SEED_FAQS)
       await this.faqs.updateOne({ page: f.page, question: f.question }, { $set: f }, { upsert: true });
+    // Rows from an older report (other frequencies) are dropped.
+    await this.results.deleteMany({
+      frequencyLabel: { $nin: SEED_LAB_RESULTS.map((r) => r.frequencyLabel) },
+    });
     for (const r of SEED_LAB_RESULTS) {
       await this.results.updateOne(
         { frequencyLabel: r.frequencyLabel, condition: r.condition },

@@ -51,7 +51,7 @@ export default function Overview() {
             {drawer && drawer.pairsOverAYear > 0 ? (
               <p className="mt-5 text-xs leading-relaxed text-accent">
                 {drawer.pairsOverAYear === 1 ? "1 pair is" : `${drawer.pairsOverAYear} pairs are`} over 12 months
-                old. Check the shield panel for thinning and {REFILL_ENABLED ? "swap them out in your next box" : "replace them"}.
+                old. Check the shielded panel for thinning and {REFILL_ENABLED ? "swap them out in your next box" : "replace them"}.
               </p>
             ) : (
               drawer && (

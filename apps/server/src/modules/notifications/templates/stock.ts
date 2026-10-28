@@ -3,7 +3,7 @@ import type { NotificationTemplate } from "./template.types";
 
 export interface BackInStockData {
   firstName: string;
-  /** "Shield Boxer Brief". */
+  /** "Shielded Boxer Brief". */
   productName: string;
   /** "Navy · M". */
   variant: string;

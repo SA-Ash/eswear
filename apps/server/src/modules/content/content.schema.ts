@@ -52,7 +52,7 @@ export class FaqDoc {
 export type FaqRecord = FaqDoc & { _id: Types.ObjectId };
 export const FaqDocSchema = SchemaFactory.createForClass(FaqDoc);
 
-/** `lab_results`: the Science page table. **Placeholder figures until the real report (decisions §6).** */
+/** `lab_results`: the Science page table (CSIR-NPL report figures). */
 @Schema({ collection: "lab_results", versionKey: false })
 export class LabResultDoc {
   @Prop({ required: true })

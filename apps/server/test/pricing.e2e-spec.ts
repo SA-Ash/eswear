@@ -100,7 +100,7 @@ describe("T09 pricing, coupons, store credit", () => {
         4696, 1800, 405, 2491,
       ]);
       expect(q.lines.map((l) => [l.id, l.title, l.detail])).toEqual([
-        ["box", "Shield Boxer Brief · 3-pack", 'Black, Graphite, Navy · 5" · M'],
+        ["box", "Shielded Boxer Brief · 3-pack", 'Black, Graphite, Navy · 5" · M'],
         ["bag", "Wash bag", ""],
       ]);
       const withCoupon = await pricing().quote({ lines: CART_D, couponCode: "shield10" });

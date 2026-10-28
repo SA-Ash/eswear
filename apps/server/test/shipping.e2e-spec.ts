@@ -159,7 +159,7 @@ describe("T11 shipping & serviceability", () => {
         },
         items: [
           {
-            name: "Shield Boxer Brief · 3-pack",
+            name: "Shielded Boxer Brief · 3-pack",
             sku: briefSku(5, "black", "M"),
             units: 3,
             sellingPricePaise: 76_400,

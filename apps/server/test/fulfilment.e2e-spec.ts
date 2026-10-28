@@ -113,7 +113,7 @@ describe("T13 fulfilment & order history", () => {
       type: "one_time",
       status: "processing",
       itemCount: 3,
-      summary: 'Shield Boxer Brief · 3-pack · Black · 5" · M',
+      summary: 'Shielded Boxer Brief · 3-pack · Black · 5" · M',
     });
     expect((await c.get("/me/orders?type=refill").expect(200)).body.total).toBe(0);
 

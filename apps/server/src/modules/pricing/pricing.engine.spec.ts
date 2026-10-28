@@ -14,7 +14,7 @@ import {
 const brief = (color: string, colorName: string, size = "M"): PickInfo => ({
   sku: `SBB-5-${color.slice(0, 3).toUpperCase()}-${size}`,
   productId: "boxer",
-  name: "Shield Boxer Brief",
+  name: "Shielded Boxer Brief",
   kind: "brief",
   hsn: "6107",
   mrpPaise: 149_900,
@@ -76,7 +76,7 @@ const percentCoupon = (code: string, base: number, pct = 10) => ({
 });
 
 describe("pricing golden examples (decisions.md §1.3)", () => {
-  it("A: 1 × Shield Boxer Brief, one-time → ₹899 + ₹79 delivery = ₹978", () => {
+  it("A: 1 × Shielded Boxer Brief, one-time → ₹899 + ₹79 delivery = ₹978", () => {
     const q = quote([line("single", [BLACK])]);
     expect(q.lines[0]!.unit).toEqual({ mrp: 149_900, saleOff: 60_000, planOff: 0, price: 89_900 });
     expect(q.lines[0]!.badge).toBe("40% OFF");
@@ -88,7 +88,7 @@ describe("pricing golden examples (decisions.md §1.3)", () => {
   it("B: 1 × 3-pack, one-time → 3 × 899 − 10% = ₹2,427, free delivery", () => {
     const q = quote([line("pack3", [BLACK, brief("graphite", "Graphite"), brief("navy", "Navy")])]);
     expect(q.lines[0]).toMatchObject({
-      title: "Shield Boxer Brief · 3-pack",
+      title: "Shielded Boxer Brief · 3-pack",
       detail: 'Black, Graphite, Navy · 5" · M',
       badge: "40% OFF + 10% 3-PACK",
     });

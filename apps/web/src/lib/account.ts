@@ -47,7 +47,7 @@ export function boxLines(box: BoxPair[]) {
 }
 
 
-// "3 × Shield Boxer Brief" + "Black, Graphite, Navy · 5" · M"
+// "3 × Shielded Boxer Brief" + "Black, Graphite, Navy · 5" · M"
 export function describeBox(box: BoxPair[]) {
   const styles = [...new Set(box.map((p) => getStyle(p.slug)!))];
   const uniq = (xs: string[]) => [...new Set(xs)].join(", ");

@@ -15,7 +15,7 @@ export interface CatalogRange {
 }
 
 /**
- * What SWEAR sells now: one product (the Shield Boxer Brief, 5") in three
+ * What SWEAR sells now: one product (the Shielded Boxer Brief, 5") in three
  * colours and five sizes (S–XXL). The other styles, Sand, XS and the wash bag
  * are kept for later: add them back here (and re-run `pnpm seed`).
  */
@@ -42,7 +42,7 @@ export const COLOR_CODES: Record<ColorId, string> = {
   sand: "SND",
 };
 
-/** SKU style codes: Shield Trunk 3", Shield Boxer Brief 5", Shield Long Brief 7", accessories. */
+/** SKU style codes: Shielded Trunk 3", Shielded Boxer Brief 5", Shielded Long Brief 7", accessories. */
 export const STYLE_CODES = { 3: "STR", 5: "SBB", 7: "SLB" } as const satisfies Record<Inseam, string>;
 
 /** `{SBB|STR|SLB}-{inseam}-{COLOUR}-{SIZE}`, e.g. `SBB-5-BLK-M`. */

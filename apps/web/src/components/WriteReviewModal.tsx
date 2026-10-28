@@ -200,7 +200,7 @@ export default function WriteReviewModal({
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {STYLES.map((s) => (
               <button key={s.slug} type="button" aria-pressed={slug === s.slug} onClick={() => setSlug(s.slug)} className={chip(slug === s.slug)}>
-                {s.inseam}&quot; {s.name.replace("Shield ", "")}
+                {s.inseam}&quot; {s.name.replace("Shielded ", "")}
               </button>
             ))}
           </div>
