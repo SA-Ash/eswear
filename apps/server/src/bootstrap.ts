@@ -29,7 +29,8 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
 export function configureApp(app: NestExpressApplication): AppConfig {
   const cfg = app.get<AppConfig>(APP_CONFIG);
   app.useLogger(app.get(Logger));
-  app.set("trust proxy", 1);
+  // Hop count or a list of trusted ranges (env TRUST_PROXY; see env.schema.ts).
+  app.set("trust proxy", /^\d+$/.test(cfg.TRUST_PROXY) ? Number(cfg.TRUST_PROXY) : cfg.TRUST_PROXY);
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cookieParser());

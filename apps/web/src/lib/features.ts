@@ -19,5 +19,11 @@ export const FREE_DELIVERY = process.env.NEXT_PUBLIC_FREE_DELIVERY !== "false";
 export const COD_ENABLED = process.env.NEXT_PUBLIC_COD_ENABLED === "true";
 export const EXPRESS_DELIVERY_ENABLED = process.env.NEXT_PUBLIC_EXPRESS_DELIVERY_ENABLED === "true";
 
+/**
+ * No passwords: log in with a code sent to the phone, and sign-up skips the
+ * password step. (Password log in is still in the API and LoginForm.)
+ */
+export const PASSWORDLESS_AUTH = true;
+
 /** Only the mobile number: sign-up opens straight on the phone step. */
 export const PHONE_ONLY_AUTH = !EMAIL_AUTH_ENABLED && !GOOGLE_AUTH_ENABLED;

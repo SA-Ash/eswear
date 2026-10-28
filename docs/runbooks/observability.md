@@ -3,7 +3,7 @@
 ## Logs
 
 - API and worker log **JSON lines to stdout** with pino (`infra/logger/logger.module.ts`); dev uses pino-pretty. Level: `LOG_LEVEL` (default `info`).
-- **Shipping:** we don't ship logs from the app. The platform's log collector reads stdout (Railway / Render / ECS-CloudWatch / Fly, or a Vector / Fluent Bit sidecar into Better Stack, Grafana Loki or Datadog). Keep the JSON as-is so fields stay searchable.
+- **Shipping:** we don't ship logs from the app. On the EC2 server, read them with `docker compose logs -f api worker` in `/opt/eswear`; Docker keeps them per container. To keep them longer or search them, add the CloudWatch agent or a Vector / Fluent Bit container shipping to Better Stack, Grafana Loki or Datadog. Keep the JSON as-is so fields stay searchable.
 - **Correlation:**
   - HTTP lines carry `req.id`, the incoming `x-request-id` or a fresh UUID. It's echoed back in the response header, so a customer report with that header leads straight to the logs.
   - Worker lines carry `queue`, `job` and `jobId` (`infra/logger/job-context.ts`), so a job's lines can be grepped together.

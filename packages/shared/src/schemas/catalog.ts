@@ -16,13 +16,13 @@ export interface CatalogRange {
 
 /**
  * What SWEAR sells now: one product (the Shield Boxer Brief, 5") in three
- * colours and three sizes. The other styles, Sand, S / XXL and the wash bag
+ * colours and five sizes (S–XXL). The other styles, Sand, XS and the wash bag
  * are kept for later: add them back here (and re-run `pnpm seed`).
  */
 export const LAUNCH_RANGE: CatalogRange = {
   inseams: [5],
   colors: ["black", "graphite", "navy"],
-  sizes: ["M", "L", "XL"],
+  sizes: ["S", "M", "L", "XL", "XXL"],
   accessories: false,
 };
 

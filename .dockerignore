@@ -7,6 +7,12 @@
 .git
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
 frontend
 docs
+backups
+.data
+load
+client_secret_*.json

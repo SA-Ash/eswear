@@ -883,3 +883,20 @@ Read this, `docs/eswear-backend-architecture.md` and the task's Carry-in list be
 - Sentry and alert destinations;
 - shipping logs to a log store;
 - load tests on production-like infrastructure.
+
+## Launch changes and AWS hosting (2026-10-28)
+
+- **Catalog:**
+  - one product, Shield Boxer Brief, in Black / Graphite / Navy, sizes **XS–XL** (`LAUNCH_RANGE`, packages/shared);
+  - MRP **₹1,299**, launch sale **₹400 off → ₹899** (`LAUNCH_SALE`; the sale supports a fixed `amountOffPaise`);
+  - fabric copy: knitted stainless steel panel, 90% modal / 10% elastane.
+- **Launch rules** (env, the same for API and website): `FREE_DELIVERY=true`, `COD_ENABLED=false`, `EXPRESS_DELIVERY_ENABLED=false`, `REFILL_CHECKOUT_ENABLED=false`.
+- **Sign-in:** phone only (`EMAIL_AUTH_ENABLED` / `GOOGLE_AUTH_ENABLED` are off in `apps/web/src/lib/features.ts`; the API still supports both).
+- **Hosting moved to AWS:** Render and Vercel removed (`render.yaml`, the old deploy guides and CI jobs).
+  - **Server:** one EC2 instance running Caddy + web + API + worker + Redis (`infra/aws/`).
+  - **Images:** in ECR. **Deploys:** `deploy-aws` CI job (manual, approved) through SSM.
+  - **Website image:** `apps/web/Dockerfile` (Next.js standalone, `NEXT_STANDALONE=1`).
+  - **Server image:** now includes `dist/scripts` (seed and the ops scripts).
+  - **Proxy setting:** `TRUST_PROXY` env (AWS: `loopback, linklocal, uniquelocal`).
+  - **Guide:** `docs/deploy/aws.md`.
+- **Verified locally:** both images build. The website image serves the pages and proxies `/api/*` (~59 MB RAM). The server image runs the scripts in production mode. Full e2e suite: 24 suites, 179 tests. Lint and typecheck clean.

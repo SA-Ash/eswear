@@ -4,20 +4,14 @@ import { useEffect, useState } from "react";
 import { AddressSearch, LocateIcon, useCurrentLocation } from "@/components/AddressSearch";
 import { authApi, type AuthResponse } from "@/lib/api/auth";
 import { accountApi } from "@/lib/api/shop";
+import { msg91Configured, msg91ResendOtp, msg91SendOtp, msg91VerifyOtp } from "@/lib/msg91";
 import { errorMessage, toApiError } from "@/lib/api/client";
 import { INDIAN_STATES, type PlaceAddress } from "@/lib/places";
-import {
-  queueCoupon,
-  saveAddress,
-  setFlash,
-  setSignedIn,
-  updateProfile,
-  useProfile,
-} from "@/lib/store";
+import { queueCoupon, saveAddress, setFlash, setSignedIn, updateProfile, useProfile } from "@/lib/store";
 import { AuthTopBar, StepBar, authInput } from "./AuthShell";
 import CodeInput from "./CodeInput";
 import DevCodeHint from "./DevCodeHint";
-import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED, PHONE_ONLY_AUTH } from "@/lib/features";
+import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED, PASSWORDLESS_AUTH, PHONE_ONLY_AUTH } from "@/lib/features";
 import GoogleButton from "./GoogleButton";
 import { EyeIcon } from "./icons";
 import { isEmail, switchAuthHref } from "./LoginForm";
@@ -80,9 +74,16 @@ export default function SignupFlow({
   const [viaGoogle, setViaGoogle] = useState(!!googleStart);
 
   // Step 1
-  const [method, setMethod] = useState<Method>(PHONE_ONLY_AUTH && !googleStart ? "phone" : "email");
+  // A just-created account (Google or MSG91) starts with what it has: a phone-only one is a phone sign-up.
+  const startedByPhone = !!googleStart?.user.phone && !googleStart.user.email;
+  const [method, setMethod] = useState<Method>(
+    googleStart ? (startedByPhone ? "phone" : "email") : PHONE_ONLY_AUTH ? "phone" : "email",
+  );
   const [email, setEmail] = useState(googleStart?.user.email ?? "");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(googleStart?.user.phone?.replace(/\D/g, "").slice(-10) ?? "");
+  // MSG91 OTP Widget (phone codes without DLT): its request id for verify / resend.
+  const viaMsg91 = msg91Configured();
+  const [reqId, setReqId] = useState("");
   // Step 2
   const [signupToken, setSignupToken] = useState("");
   const [channel, setChannel] = useState<"email" | "sms" | "whatsapp">("email");
@@ -125,7 +126,11 @@ export default function SignupFlow({
   function fillAddress(a: PlaceAddress) {
     const next = { building: a.building ?? "", area: a.area, city: a.city, state: a.state, pin: a.pin };
     setAddr(next);
-    setAutofilled(Object.entries(next).filter(([, v]) => v).map(([k]) => k));
+    setAutofilled(
+      Object.entries(next)
+        .filter(([, v]) => v)
+        .map(([k]) => k),
+    );
   }
 
   function go(n: number) {
@@ -142,6 +147,14 @@ export default function SignupFlow({
     setError(null);
     setAlreadyRegistered(false);
     try {
+      if (viaMsg91 && method === "phone") {
+        setReqId(step === 2 && reqId ? await msg91ResendOtp(phone, reqId) : await msg91SendOtp(phone));
+        setChannel("sms");
+        setDigits(Array(6).fill(""));
+        setSeconds(RESEND_SECONDS);
+        setSubmitted(false);
+        return true;
+      }
       const res = await authApi.sendOtp("signup", target, via);
       setChannel(res.channel);
       setDigits(Array(6).fill(""));
@@ -175,12 +188,32 @@ export default function SignupFlow({
     if (await sendCode()) go(2);
   }
 
-  const codeWrong = submitted && !!error;
+  // A wrong code after submitting; on the code step any error (e.g. a failed resend) shows too.
+  const codeWrong = (submitted || step === 2) && !!error;
 
   async function submitCode() {
     setSubmitted(true);
     setBusy(true);
     setError(null);
+    if (viaMsg91 && method === "phone") {
+      // MSG91 verifies the code; our API logs the number in (an existing account)
+      // or creates the account now, and the name step then saves to it.
+      try {
+        const res = await authApi.msg91(await msg91VerifyOtp(digits.join(""), reqId));
+        setSignedIn(res.user);
+        if (!res.isNew) {
+          onDone({ firstName: res.user.firstName, addressSaved: false });
+          return;
+        }
+        setViaGoogle(true);
+        go(4);
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const res = await authApi.verifyOtp("signup", target, digits.join(""));
       setSignupToken(res.token);
@@ -199,7 +232,8 @@ export default function SignupFlow({
       setLast(l);
       setNamesFromMail(!!f);
     }
-    go(3);
+    // No passwords (lib/features.ts): straight to the name.
+    go(PASSWORDLESS_AUTH ? 4 : 3);
   }
 
   const checks = PASSWORD_CHECKS.map((c) => ({ ...c, ok: c.test(password) }));
@@ -213,7 +247,8 @@ export default function SignupFlow({
     go(4);
   }
 
-  const optEmailError = optEmail.trim() && !isEmail(optEmail) ? "Enter a valid email or leave it empty" : undefined;
+  const optEmailError =
+    optEmail.trim() && !isEmail(optEmail) ? "Enter a valid email or leave it empty" : undefined;
 
   // The account is created here, with the name (or without, on Skip).
   // Google accounts already exist: the name is saved to the profile instead.
@@ -224,7 +259,9 @@ export default function SignupFlow({
     setError(null);
     if (viaGoogle) {
       try {
-        const me = skip ? null : await accountApi.updateProfile({ firstName: first.trim(), lastName: last.trim() });
+        const me = skip
+          ? null
+          : await accountApi.updateProfile({ firstName: first.trim(), lastName: last.trim() });
         if (me) setSignedIn(me);
         const names = { firstName: me?.firstName ?? first.trim(), lastName: me?.lastName ?? last.trim() };
         if (includeAddress) go(5);
@@ -239,7 +276,7 @@ export default function SignupFlow({
     try {
       const res = await authApi.signup({
         signupToken,
-        password,
+        ...(PASSWORDLESS_AUTH ? {} : { password }),
         ...(skip ? {} : { firstName: first.trim(), lastName: last.trim() }),
         keepLoggedIn: true,
       });
@@ -250,7 +287,9 @@ export default function SignupFlow({
       else finish(false, res.user);
     } catch (err) {
       const e = toApiError(err);
-      setError(e.code === "TOKEN_INVALID" ? "Your code expired. Go back and request a new one." : errorMessage(err));
+      setError(
+        e.code === "TOKEN_INVALID" ? "Your code expired. Go back and request a new one." : errorMessage(err),
+      );
     } finally {
       setBusy(false);
     }
@@ -325,7 +364,10 @@ export default function SignupFlow({
 
   // A Google account is created already: Back from its name step leaves the flow.
   const firstStep = PHONE_ONLY_AUTH ? 1 : 0;
-  const back = step === firstStep || (viaGoogle && step === 4) ? onBack : () => go(step - 1);
+  const back =
+    step === firstStep || (viaGoogle && step === 4)
+      ? onBack
+      : () => go(PASSWORDLESS_AUTH && step === 4 ? 2 : step - 1);
   const right =
     step === firstStep ? (
       firstStepRight
@@ -339,15 +381,26 @@ export default function SignupFlow({
       </button>
     ) : undefined;
 
-  const err = (msg?: string) => (submitted && msg ? <span className="mt-1 block text-accent">{msg}</span> : null);
+  const err = (msg?: string) =>
+    submitted && msg ? <span className="mt-1 block text-accent">{msg}</span> : null;
   const border = (bad: boolean, good = false) =>
-    bad && submitted ? "border-accent" : good ? "border-success/60 bg-success/[0.05]" : "border-line focus:border-ink";
+    bad && submitted
+      ? "border-accent"
+      : good
+        ? "border-success/60 bg-success/[0.05]"
+        : "border-line focus:border-ink";
   const primary = "w-full bg-ink py-4 text-[13px] text-white hover:bg-ink/85 disabled:bg-ink/70";
 
   return (
     <div className="text-xs">
       <AuthTopBar onBack={back} right={right} />
-      {step > 0 && <StepBar step={step} total={total} />}
+      {/* Without the password step, steps 4–5 show as 3–4 of 4. */}
+      {step > 0 && (
+        <StepBar
+          step={PASSWORDLESS_AUTH && step > 3 ? step - 1 : step}
+          total={PASSWORDLESS_AUTH ? total - 1 : total}
+        />
+      )}
 
       {step === 0 && (
         <div>
@@ -375,12 +428,26 @@ export default function SignupFlow({
               >
                 <span className="absolute left-4 text-ink/70" aria-hidden="true">
                   {m === "email" ? (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
                       <rect x="3" y="5" width="18" height="14" rx="1.5" />
                       <path d="m4 7 8 6 8-6" />
                     </svg>
                   ) : (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
                       <rect x="7" y="2.5" width="10" height="19" rx="2" />
                       <path d="M11 18.5h2" />
                     </svg>
@@ -412,28 +479,35 @@ export default function SignupFlow({
           className="mt-6"
         >
           <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">
-            {PHONE_ONLY_AUTH ? "Create your account" : `Continue with ${method === "email" ? "email" : "phone"}`}
+            {PHONE_ONLY_AUTH
+              ? "Create your account"
+              : `Continue with ${method === "email" ? "email" : "phone"}`}
           </h1>
           <p className="mt-3 text-[13px] text-ink/75">
-            {method === "email" ? "We'll send a 6-digit code to verify it's you." : "We'll send a 6-digit code by SMS."}
+            {method === "email"
+              ? "We'll send a 6-digit code to verify it's you."
+              : "We'll send a 6-digit code by SMS."}
           </p>
-          <div role="tablist" className="mt-6 grid grid-cols-2 border border-line">
-            {(["email", "phone"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={method === m}
-                onClick={() => {
-                  setMethod(m);
-                  setSubmitted(false);
-                }}
-                className={`py-3 text-[13px] transition-colors ${method === m ? "bg-ink text-white" : "hover:bg-white/70"}`}
-              >
-                {m === "email" ? "Email" : "Phone"}
-              </button>
-            ))}
-          </div>
+          {/* Email sign-up: switched off for now (lib/features.ts). */}
+          {EMAIL_AUTH_ENABLED && (
+            <div role="tablist" className="mt-6 grid grid-cols-2 border border-line">
+              {(["email", "phone"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={method === m}
+                  onClick={() => {
+                    setMethod(m);
+                    setSubmitted(false);
+                  }}
+                  className={`py-3 text-[13px] transition-colors ${method === m ? "bg-ink text-white" : "hover:bg-white/70"}`}
+                >
+                  {m === "email" ? "Email" : "Phone"}
+                </button>
+              ))}
+            </div>
+          )}
           {method === "email" ? (
             <label className="mt-5 block text-ink/80">
               Email address
@@ -452,7 +526,9 @@ export default function SignupFlow({
             <label className="mt-5 block text-ink/80">
               Mobile number
               <div className={`mt-1.5 flex border bg-white/60 ${border(!!contactError)}`}>
-                <span className="flex items-center border-r border-line px-3 text-[13px] text-ink/70">+91</span>
+                <span className="flex items-center border-r border-line px-3 text-[13px] text-ink/70">
+                  +91
+                </span>
                 <input
                   type="tel"
                   value={phone}
@@ -507,7 +583,7 @@ export default function SignupFlow({
               Change
             </button>
           </p>
-          <DevCodeHint channel={channel} />
+          {!(viaMsg91 && method === "phone") && <DevCodeHint channel={channel} />}
           <div className="mt-5">
             <CodeInput value={digits} onChange={setDigits} invalid={codeWrong} />
           </div>
@@ -518,15 +594,17 @@ export default function SignupFlow({
           )}
           <div className="mt-4 flex items-center justify-between text-[11px] text-ink/70">
             {seconds > 0 ? (
-              <span>
-                Didn&apos;t get it? Resend in 00:{String(seconds).padStart(2, "0")}
-              </span>
+              <span>Didn&apos;t get it? Resend in 00:{String(seconds).padStart(2, "0")}</span>
             ) : (
-              <button type="button" onClick={() => sendCode(viaWhatsApp ? "whatsapp" : undefined)} className="link-underline text-ink">
+              <button
+                type="button"
+                onClick={() => sendCode(viaWhatsApp ? "whatsapp" : undefined)}
+                className="link-underline text-ink"
+              >
                 Resend code
               </button>
             )}
-            {method === "phone" && (
+            {method === "phone" && !viaMsg91 && (
               <button
                 type="button"
                 onClick={() => sendCode("whatsapp")}
@@ -557,7 +635,9 @@ export default function SignupFlow({
           className="mt-6"
         >
           <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">Create a password</h1>
-          <p className="mt-3 text-[13px] text-ink/75">You&apos;ll use this with your email or phone to log in.</p>
+          <p className="mt-3 text-[13px] text-ink/75">
+            You&apos;ll use this with your email or phone to log in.
+          </p>
           <label className="mt-6 block text-ink/80">
             Password
             <div className="relative">
@@ -584,7 +664,13 @@ export default function SignupFlow({
               <span
                 key={i}
                 className={`h-1 flex-1 transition-colors ${
-                  i <= score ? (score >= 3 ? "bg-success" : score === 2 ? "bg-accent/70" : "bg-accent") : "bg-line"
+                  i <= score
+                    ? score >= 3
+                      ? "bg-success"
+                      : score === 2
+                        ? "bg-accent/70"
+                        : "bg-accent"
+                    : "bg-line"
                 }`}
               />
             ))}
@@ -672,8 +758,14 @@ export default function SignupFlow({
             <label className="mt-5 block text-ink/80">
               Email
               <div className="relative">
-                <input value={email.trim()} readOnly className={`${authInput} border-line pr-20 text-ink/80`} />
-                <span className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 text-[10px] text-success">Verified</span>
+                <input
+                  value={email.trim()}
+                  readOnly
+                  className={`${authInput} border-line pr-20 text-ink/80`}
+                />
+                <span className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 text-[10px] text-success">
+                  Verified
+                </span>
               </div>
             </label>
           ) : (
@@ -693,8 +785,14 @@ export default function SignupFlow({
               <label className="mt-5 block text-ink/80">
                 Mobile number
                 <div className="relative">
-                  <input value={formatPhone(phone)} readOnly className={`${authInput} border-line pr-20 text-ink/80`} />
-                  <span className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 text-[10px] text-success">Verified</span>
+                  <input
+                    value={formatPhone(phone)}
+                    readOnly
+                    className={`${authInput} border-line pr-20 text-ink/80`}
+                  />
+                  <span className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 text-[10px] text-success">
+                    Verified
+                  </span>
                 </div>
               </label>
             </>
@@ -720,7 +818,9 @@ export default function SignupFlow({
           className="mt-6 space-y-4"
         >
           <div>
-            <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">Where should we deliver?</h1>
+            <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">
+              Where should we deliver?
+            </h1>
             <p className="mt-3 text-[13px] text-ink/75">Save an address now and checkout becomes one tap.</p>
           </div>
           <button
@@ -730,7 +830,9 @@ export default function SignupFlow({
             className="flex w-full items-center gap-3 border border-ink/70 px-4 py-3 text-left text-[13px] hover:bg-white/60 disabled:cursor-wait"
           >
             <LocateIcon />
-            <span className="flex-1">{geo.status === "locating" ? "Finding your location…" : "Use my current location"}</span>
+            <span className="flex-1">
+              {geo.status === "locating" ? "Finding your location…" : "Use my current location"}
+            </span>
             <span className="text-[11px] text-muted">Auto-fills</span>
           </button>
           {geo.status === "error" && <p className="text-accent">{geo.message}</p>}
@@ -807,7 +909,9 @@ export default function SignupFlow({
             <label className="block text-ink/80">
               Mobile number <span className="text-muted">(for the courier)</span>
               <div className={`mt-1.5 flex border bg-white/60 ${border(!!addrErrors.phone)}`}>
-                <span className="flex items-center border-r border-line px-3 text-[13px] text-ink/70">+91</span>
+                <span className="flex items-center border-r border-line px-3 text-[13px] text-ink/70">
+                  +91
+                </span>
                 <input
                   type="tel"
                   value={deliveryPhone}

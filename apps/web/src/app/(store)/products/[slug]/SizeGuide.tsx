@@ -3,12 +3,13 @@
 import { useLayoutEffect, useRef } from "react";
 import { SIZES, type Size } from "@/lib/catalog";
 
+// Waist, from the size chart on the pack (inches); centimetres converted.
 const ALL_ROWS: { size: Size; waistIn: string; waistCm: string }[] = [
   { size: "S", waistIn: "28–30", waistCm: "71–76" },
-  { size: "M", waistIn: "31–33", waistCm: "79–84" },
-  { size: "L", waistIn: "34–36", waistCm: "86–91" },
-  { size: "XL", waistIn: "37–39", waistCm: "94–99" },
-  { size: "XXL", waistIn: "40–42", waistCm: "102–107" },
+  { size: "M", waistIn: "30–32", waistCm: "76–81" },
+  { size: "L", waistIn: "32–34", waistCm: "81–86" },
+  { size: "XL", waistIn: "34–36", waistCm: "86–91" },
+  { size: "XXL", waistIn: "36–38", waistCm: "91–97" },
 ];
 // Only the sizes on sale (lib/catalog SIZES).
 const CHART = ALL_ROWS.filter((r) => SIZES.includes(r.size));

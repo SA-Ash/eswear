@@ -108,7 +108,7 @@ export const SEED_FAQS: FaqDoc[] = [
     order: 3,
     question: "Is the steel layer safe against the skin?",
     answer:
-      "The steel layer never touches you — it sits between the modal outer and a brushed cotton lining. The fabric is OEKO-TEX® Standard 100 certified.",
+      "The steel layer never touches you — it sits between the modal outer and a modal lining. The fabric is OEKO-TEX® Standard 100 certified.",
   },
   {
     page: "science",

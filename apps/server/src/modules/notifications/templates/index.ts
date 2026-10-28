@@ -9,7 +9,7 @@ import {
   returnRequested,
   type ReturnMessageData,
 } from "./orders";
-import { otpContact, otpReset, otpSignup, type OtpData } from "./otp";
+import { otpContact, otpLogin, otpReset, otpSignup, type OtpData } from "./otp";
 import {
   contactInternal,
   type ContactInternalData,
@@ -29,6 +29,7 @@ export interface TemplateData {
   "otp.signup": OtpData;
   "otp.reset": OtpData;
   "otp.contact": OtpData;
+  "otp.login": OtpData;
   "order.confirmed": OrderMessageData;
   "order.shipped": OrderMessageData;
   "order.out_for_delivery": OrderMessageData;
@@ -52,6 +53,7 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "otp.signup": otpSignup,
   "otp.reset": otpReset,
   "otp.contact": otpContact,
+  "otp.login": otpLogin,
   "order.confirmed": orderConfirmed,
   "order.shipped": orderShipped,
   "order.out_for_delivery": orderOutForDelivery,

@@ -11,7 +11,7 @@ const PILLARS = [
     n: "01",
     label: "The product",
     title: "One brief, done properly",
-    body: "One brief in three colours and three sizes. A stainless steel shield across the front panel, soft modal everywhere else.",
+    body: "One brief in three colours and five sizes, S to XXL. A stainless steel shield across the front panel, soft modal everywhere else.",
   },
   {
     n: "02",

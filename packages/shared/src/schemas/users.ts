@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { normalizeEmail } from "../identity";
 
-export const SIZES = ["S", "M", "L", "XL", "XXL"] as const;
+export const SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
 export const SizeSchema = z.enum(SIZES);
 export type Size = z.infer<typeof SizeSchema>;
 

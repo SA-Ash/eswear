@@ -35,7 +35,7 @@ const COMPARISON = [
   },
   {
     title: "Eswear Shield Brief",
-    tag: "Shield zone",
+    tag: "Shielded zone",
     highlight: true,
     rows: [
       { band: "LTE 700 MHz", pass: 0.01 },
@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: "Is the steel layer safe against the skin?",
-    a: "The steel layer never touches you — it sits between the modal outer and a brushed cotton lining. The fabric is OEKO-TEX® Standard 100 certified.",
+    a: "The steel layer never touches you — it sits between the modal outer and a modal lining. The fabric is OEKO-TEX® Standard 100 certified.",
   },
   {
     q: "Why only the front panel?",
@@ -301,7 +301,7 @@ export default function SciencePage() {
       <section className="grid lg:grid-cols-2">
         <div className="flex flex-col justify-center bg-surface px-6 py-20 md:px-14">
           <h2 className="font-serif text-[clamp(2.75rem,5vw,4rem)] leading-none">Wear the shield.</h2>
-          <p className="mt-5 text-[13px] text-ink/80">Three colours, sizes M to XL, 60-night wear trial.</p>
+          <p className="mt-5 text-[13px] text-ink/80">Three colours, sizes S to XXL, 60-night wear trial.</p>
           <Link
             href="/shop"
             className="mt-8 self-start bg-ink px-8 py-4 text-[13px] text-white hover:bg-ink/85"

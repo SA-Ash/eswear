@@ -38,7 +38,7 @@ const ACCORDION = [
   },
   {
     title: "Fit & sizing",
-    body: "True to size with a close, non-compressive fit. If you're between sizes, size up. M 31–33\", L 34–36\", XL 37–39\" waist.",
+    body: "True to size with a close, non-compressive fit. If you're between sizes, size up. S 28–30\", M 30–32\", L 32–34\", XL 34–36\", XXL 36–38\" waist.",
   },
   {
     title: "Shipping & 60-night trial",

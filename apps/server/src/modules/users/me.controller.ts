@@ -19,6 +19,7 @@ import {
   ChangePasswordSchema,
   ContactOtpSendSchema,
   ContactVerifySchema,
+  Msg91ContactSchema,
   DeleteAccountResultSchema,
   DeleteAccountSchema,
   FitUpdateSchema,
@@ -44,6 +45,7 @@ class NotificationPrefsUpdateDto extends createZodDto(NotificationPrefsUpdateSch
 class ChangePasswordDto extends createZodDto(ChangePasswordSchema) {}
 class ContactOtpSendDto extends createZodDto(ContactOtpSendSchema) {}
 class ContactVerifyDto extends createZodDto(ContactVerifySchema) {}
+class Msg91ContactDto extends createZodDto(Msg91ContactSchema) {}
 class OtpSendResponseDto extends createZodDto(OtpSendResponseSchema) {}
 class DeleteAccountDto extends createZodDto(DeleteAccountSchema) {}
 class DeleteAccountResultDto extends createZodDto(DeleteAccountResultSchema) {}
@@ -118,6 +120,15 @@ export class MeController {
   @ZodResponse({ type: MeDto })
   async verifyContact(@CurrentUser() user: AuthUser, @Body() body: ContactVerifyDto): Promise<Me> {
     return this.users.toMe(await this.auth.verifyContact(user.id, body.target, body.code));
+  }
+
+  /** Checkout, MSG91 OTP Widget: saves the mobile number MSG91 verified on the account. */
+  @Post("contact/msg91")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "user", limit: 20, windowSec: 3600, name: "contact-verify" })
+  @ZodResponse({ type: MeDto })
+  async verifyContactMsg91(@CurrentUser() user: AuthUser, @Body() body: Msg91ContactDto): Promise<Me> {
+    return this.users.toMe(await this.auth.verifyContactWithMsg91(user.id, body.accessToken));
   }
 
   /** Changes (or, for Google-only accounts, sets) the password. Other devices are logged out. */

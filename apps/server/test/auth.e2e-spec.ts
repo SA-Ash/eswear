@@ -4,6 +4,7 @@ import type { Model } from "mongoose";
 import request from "supertest";
 import { RefreshTokenDoc } from "../src/modules/auth/refresh-token.schema";
 import { GOOGLE_VERIFIER, type GoogleIdentity } from "../src/modules/auth/google.verifier";
+import { MSG91_VERIFIER } from "../src/modules/auth/msg91.verifier";
 import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import {
   createTestApp,
@@ -75,7 +76,22 @@ describe("T06 authentication", () => {
   beforeAll(async () => {
     await useTestEnv({ EMAIL_PROVIDER: "memory", SMS_PROVIDER: "memory", WHATSAPP_PROVIDER: "memory" });
     worker = await createTestWorker();
-    t = await createTestApp({ overrides: [{ provide: GOOGLE_VERIFIER, useValue: fakeGoogle }] });
+    t = await createTestApp({
+      overrides: [
+        { provide: GOOGLE_VERIFIER, useValue: fakeGoogle },
+        // "msg91:<E.164>" proves that number; anything else is rejected like MSG91 would.
+        {
+          provide: MSG91_VERIFIER,
+          useValue: {
+            verify: async (token: string) => {
+              if (!token.startsWith("msg91:"))
+                throw Object.assign(new Error("bad"), { getStatus: () => 400 });
+              return { phone: token.slice(6) };
+            },
+          },
+        },
+      ],
+    });
   });
   afterAll(async () => {
     await t.close();
@@ -403,5 +419,54 @@ describe("T06 authentication", () => {
       message: "This mobile number is already used by another account",
     });
     await client().post("/me/contact/otp", { target: "98111 22299" }).expect(401);
+  });
+
+  it("passwordless: signs up without a password and logs in with an SMS code", async () => {
+    const c = client();
+    await c.post("/auth/otp/send", { purpose: "signup", target: "98444 55566" }).expect(200);
+    const signupCode = await codeFor("+919844455566");
+    const verify = await c
+      .post("/auth/otp/verify", { purpose: "signup", target: "98444 55566", code: signupCode })
+      .expect(200);
+    const signed = await c
+      .post("/auth/signup", { signupToken: verify.body.token, firstName: "Ravi" })
+      .expect(201);
+    expect(signed.body.user).toMatchObject({ phone: "+919844455566", firstName: "Ravi", hasPassword: false });
+
+    // Log in on another device with a code.
+    const other = client();
+    await other.post("/auth/otp/send", { purpose: "login", target: "9844455566" }).expect(200);
+    const loginCode = await codeFor("+919844455566");
+    await other
+      .post("/auth/login/otp", { target: "9844455566", code: loginCode === "000000" ? "111111" : "000000" })
+      .expect(400);
+    await other.post("/auth/otp/send", { purpose: "login", target: "9844455566" }).expect(200);
+    const fresh = await codeFor("+919844455566");
+    const res = await other.post("/auth/login/otp", { target: "9844455566", code: fresh }).expect(200);
+    expect(res.body.user).toMatchObject({ phone: "+919844455566", firstName: "Ravi" });
+    expect(cookie(res, "es_at")).toBeDefined();
+    await other.get("/me").expect(200);
+
+    // An unregistered number gets "not registered", and no code is sent.
+    const unknown = await client()
+      .post("/auth/otp/send", { purpose: "login", target: "9000011111" })
+      .expect(404);
+    expect(unknown.body).toMatchObject({ code: "ACCOUNT_NOT_FOUND" });
+    expect(MemoryInbox.lastTo("+919000011111")).toBeUndefined();
+  });
+
+  it("MSG91 widget: a new number signs up (isNew), the same number logs in, checkout saves a verified number", async () => {
+    const first = await client().post("/auth/msg91", { accessToken: "msg91:+919877700011" }).expect(200);
+    expect(first.body).toMatchObject({ isNew: true, user: { phone: "+919877700011", phoneVerified: true } });
+    expect(cookie(first, "es_at")).toBeDefined();
+
+    const again = await client().post("/auth/msg91", { accessToken: "msg91:+919877700011" }).expect(200);
+    expect(again.body).toMatchObject({ isNew: false, user: { id: first.body.user.id } });
+
+    const c = client();
+    await signUp(c, "msg91-contact@example.com", "msg91-contact@example.com");
+    const me = await c.post("/me/contact/msg91", { accessToken: "msg91:+919877700022" }).expect(200);
+    expect(me.body).toMatchObject({ phone: "+919877700022", phoneVerified: true });
+    await client().post("/auth/msg91", { accessToken: "x" }).expect(400);
   });
 });

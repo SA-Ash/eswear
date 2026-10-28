@@ -3,6 +3,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { GOOGLE_VERIFIER, GoogleIdTokenVerifier } from "./google.verifier";
+import { MSG91_VERIFIER, Msg91WidgetVerifier } from "./msg91.verifier";
 import { OtpService } from "./otp.service";
 import { RefreshTokenDoc, RefreshTokenSchema } from "./refresh-token.schema";
 import { OptionalSessionGuard, SessionGuard } from "./session.guard";
@@ -22,6 +23,7 @@ import { TokensService } from "./tokens.service";
     SessionGuard,
     OptionalSessionGuard,
     { provide: GOOGLE_VERIFIER, useClass: GoogleIdTokenVerifier },
+    { provide: MSG91_VERIFIER, useClass: Msg91WidgetVerifier },
   ],
   exports: [AuthService, TokensService, SessionsService, SessionGuard, OptionalSessionGuard],
 })

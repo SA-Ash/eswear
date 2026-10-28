@@ -8,6 +8,8 @@ import {
   ForgotPasswordSchema,
   GoogleLoginSchema,
   LoginSchema,
+  LoginOtpSchema,
+  Msg91LoginSchema,
   OtpSendResponseSchema,
   OtpSendSchema,
   OtpVerifyResponseSchema,
@@ -25,6 +27,8 @@ class OtpVerifyDto extends createZodDto(OtpVerifySchema) {}
 class OtpVerifyResponseDto extends createZodDto(OtpVerifyResponseSchema) {}
 class SignupDto extends createZodDto(SignupSchema) {}
 class LoginDto extends createZodDto(LoginSchema) {}
+class LoginOtpDto extends createZodDto(LoginOtpSchema) {}
+class Msg91LoginDto extends createZodDto(Msg91LoginSchema) {}
 class GoogleLoginDto extends createZodDto(GoogleLoginSchema) {}
 class ForgotPasswordDto extends createZodDto(ForgotPasswordSchema) {}
 class ResetPasswordDto extends createZodDto(ResetPasswordSchema) {}
@@ -88,6 +92,36 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
     const result = await this.auth.login(body.identifier, body.password);
+    await this.sessions.start(toAuthUser(result.user), body.keepLoggedIn, req, res);
+    return this.auth.response(result);
+  }
+
+  /** Passwordless: log in with the code sent to the account's phone / email (otp/send, purpose "login"). */
+  @Post("login/otp")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 30, windowSec: 15 * 60, name: "login" })
+  @ZodResponse({ type: AuthResponseDto })
+  async loginWithOtp(
+    @Body() body: LoginOtpDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const result = await this.auth.loginWithOtp(body.target, body.code);
+    await this.sessions.start(toAuthUser(result.user), body.keepLoggedIn, req, res);
+    return this.auth.response(result);
+  }
+
+  /** MSG91 OTP Widget: log in (or sign up) the number MSG91 verified. `isNew` → onboarding. */
+  @Post("msg91")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 30, windowSec: 15 * 60, name: "login" })
+  @ZodResponse({ type: AuthResponseDto })
+  async loginWithMsg91(
+    @Body() body: Msg91LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const result = await this.auth.loginWithMsg91(body.accessToken);
     await this.sessions.start(toAuthUser(result.user), body.keepLoggedIn, req, res);
     return this.auth.response(result);
   }

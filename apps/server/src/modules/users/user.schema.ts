@@ -5,7 +5,7 @@ import type { NotificationPrefs } from "@eswear/shared";
 @Schema({ _id: false })
 export class Fit {
   @Prop({ type: String })
-  size?: "S" | "M" | "L" | "XL" | "XXL" | null;
+  size?: "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 
   @Prop({ type: Number })
   inseam?: 3 | 5 | 7 | null;

@@ -5,6 +5,7 @@
   "description": "NestJS API (main.api.ts) and worker (main.worker.ts) from one codebase.",
   "files": [
     "dist/src",
+    "dist/scripts",
     "migrations",
     "migrate-mongo-config.js",
     "docker-entrypoint.sh"

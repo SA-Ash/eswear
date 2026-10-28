@@ -5,7 +5,7 @@ import { api } from "./client";
 // Errors reject with ApiError; see `code` for the reason.
 
 export type { AuthResponse, Me };
-export type OtpPurpose = "signup" | "reset";
+export type OtpPurpose = "signup" | "reset" | "login";
 export type OtpChannel = "sms" | "whatsapp";
 
 export type OtpSent = {
@@ -24,6 +24,8 @@ export const contactApi = {
     api.post<OtpSent>("/me/contact/otp", { target, via }).then((r) => r.data),
   verify: (target: string, code: string) =>
     api.post<Me>("/me/contact/verify", { target, code }).then((r) => r.data),
+  /** MSG91 OTP Widget: the access token for the number just verified. */
+  msg91: (accessToken: string) => api.post<Me>("/me/contact/msg91", { accessToken }).then((r) => r.data),
 };
 
 export const authApi = {
@@ -35,8 +37,16 @@ export const authApi = {
   verifyOtp: (purpose: OtpPurpose, target: string, code: string) =>
     api.post<FlowToken>("/auth/otp/verify", { purpose, target, code }).then((r) => r.data),
 
-  signup: (body: { signupToken: string; password: string; firstName?: string; lastName?: string; keepLoggedIn?: boolean }) =>
+  signup: (body: { signupToken: string; password?: string; firstName?: string; lastName?: string; keepLoggedIn?: boolean }) =>
     api.post<AuthResponse>("/auth/signup", body).then((r) => r.data),
+
+  /** MSG91 OTP Widget: logs in (or signs up, `isNew`) the number MSG91 verified. */
+  msg91: (accessToken: string, keepLoggedIn = true) =>
+    api.post<AuthResponse>("/auth/msg91", { accessToken, keepLoggedIn }).then((r) => r.data),
+
+  /** Passwordless: the code from sendOtp("login", …). */
+  loginWithOtp: (target: string, code: string, keepLoggedIn: boolean) =>
+    api.post<AuthResponse>("/auth/login/otp", { target, code, keepLoggedIn }).then((r) => r.data),
 
   login: (identifier: string, password: string, keepLoggedIn: boolean) =>
     api.post<AuthResponse>("/auth/login", { identifier, password, keepLoggedIn }).then((r) => r.data),

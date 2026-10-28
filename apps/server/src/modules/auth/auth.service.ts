@@ -9,6 +9,7 @@ import type { User } from "../users/user.schema";
 import { type UserRecord, UsersService } from "../users/users.service";
 import type { AuthUser } from "./current-user.decorator";
 import { GOOGLE_VERIFIER, type GoogleVerifier } from "./google.verifier";
+import { MSG91_VERIFIER, type Msg91Verifier } from "./msg91.verifier";
 import { OTP_TTL_SEC, OtpService, type OtpTarget } from "./otp.service";
 import { hashPassword, verifyPassword } from "./password";
 import { SessionsService } from "./sessions.service";
@@ -32,6 +33,7 @@ export class AuthService {
     private readonly tokens: TokensService,
     private readonly limiter: RateLimiterService,
     @Inject(GOOGLE_VERIFIER) private readonly googleVerifier: GoogleVerifier,
+    @Inject(MSG91_VERIFIER) private readonly msg91: Msg91Verifier,
     private readonly sessions: SessionsService,
     private readonly tx: MongoTx,
     private readonly outbox: OutboxService,
@@ -43,6 +45,14 @@ export class AuthService {
     if (purpose === "signup" && existing) {
       const message = `This ${target.kind === "email" ? "email" : "mobile number"} is already registered. Log in instead.`;
       throw new AppException(ErrorCode.ACCOUNT_EXISTS, HttpStatus.CONFLICT, message, { target: message });
+    }
+    if (purpose === "login" && !existing) {
+      throw new AppException(
+        ErrorCode.ACCOUNT_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        `This ${target.kind === "email" ? "email" : "mobile number"} isn't registered. Sign up to create an account.`,
+        { target: "Not registered" },
+      );
     }
     let channel: "email" | "sms" | "whatsapp" = target.kind === "email" ? "email" : (via ?? "sms");
     // Reset for an unknown account: same answer, nothing sent (don't reveal who has an account).
@@ -89,7 +99,7 @@ export class AuthService {
 
   async signup(input: {
     signupToken: string;
-    password: string;
+    password?: string;
     firstName?: string;
     lastName?: string;
   }): Promise<AuthResult> {
@@ -103,7 +113,7 @@ export class AuthService {
       claims.kind === "email" ? namesFromEmail(claims.target) : { firstName: "", lastName: "" };
     const user = await this.createUser({
       ...data,
-      passwordHash: await hashPassword(input.password),
+      ...(input.password ? { passwordHash: await hashPassword(input.password) } : {}),
       firstName: input.firstName || suggested.firstName,
       lastName: input.lastName || suggested.lastName,
     });
@@ -156,6 +166,37 @@ export class AuthService {
       );
     }
     if (!(await verifyPassword(password, user.passwordHash))) throw invalid;
+    return { user, isNew: false };
+  }
+
+  /**
+   * MSG91 OTP Widget: the number MSG91 confirms is logged in, or a new
+   * (passwordless, phone-verified) account is created for it (isNew → onboarding).
+   */
+  async loginWithMsg91(accessToken: string): Promise<AuthResult> {
+    const { phone } = await this.msg91.verify(accessToken);
+    const user = await this.users.findByPhone(phone);
+    if (user) return { user, isNew: false };
+    return { user: await this.createUser({ phone, phoneVerifiedAt: new Date() }), isNew: true };
+  }
+
+  /** Signed in (checkout): the number MSG91 confirms is saved on the account, verified. */
+  async verifyContactWithMsg91(userId: string, accessToken: string): Promise<UserRecord> {
+    const { phone } = await this.msg91.verify(accessToken);
+    return this.users.setVerifiedContact(userId, "phone", phone);
+  }
+
+  /** Passwordless log in with the code from sendOtp("login"). Rate limits are the OTP service's. */
+  async loginWithOtp(input: string, code: string): Promise<AuthResult> {
+    const target = this.target(input);
+    await this.otp.verify("login", target, code);
+    const user = await this.findByTarget(target);
+    if (!user)
+      throw new AppException(
+        ErrorCode.OTP_EXPIRED,
+        HttpStatus.BAD_REQUEST,
+        "This code has expired. Request a new one.",
+      );
     return { user, isNew: false };
   }
 

@@ -8,7 +8,7 @@ import type { NextConfig } from "next";
 const rootEnv = resolve(__dirname, "../../.env");
 if (existsSync(rootEnv)) {
   const vars = parseEnv(readFileSync(rootEnv, "utf8"));
-  for (const key of ["API_ORIGIN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_MAPS_API_KEY", "NEXT_REVALIDATE_SECRET", "REFILL_CHECKOUT_ENABLED", "FREE_DELIVERY", "COD_ENABLED", "EXPRESS_DELIVERY_ENABLED"]) {
+  for (const key of ["API_ORIGIN", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_MAPS_API_KEY", "NEXT_REVALIDATE_SECRET", "REFILL_CHECKOUT_ENABLED", "FREE_DELIVERY", "COD_ENABLED", "EXPRESS_DELIVERY_ENABLED", "MSG91_WIDGET_ID", "MSG91_WIDGET_TOKEN"]) {
     if (!process.env[key] && vars[key]) process.env[key] = vars[key];
   }
 }
@@ -35,6 +35,11 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Docker image (apps/web/Dockerfile, AWS): a self-contained server.js. The
+  // monorepo root is the tracing root so packages/shared is included.
+  ...(process.env.NEXT_STANDALONE === "1"
+    ? { output: "standalone" as const, outputFileTracingRoot: resolve(__dirname, "../..") }
+    : {}),
   cacheComponents: true,
   // Google Identity Services needs the OAuth client id in the browser (it's public).
   env: {
@@ -45,6 +50,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_FREE_DELIVERY: process.env.FREE_DELIVERY === "false" ? "false" : "true",
     NEXT_PUBLIC_COD_ENABLED: process.env.COD_ENABLED === "true" ? "true" : "false",
     NEXT_PUBLIC_EXPRESS_DELIVERY_ENABLED: process.env.EXPRESS_DELIVERY_ENABLED === "true" ? "true" : "false",
+    // MSG91 OTP Widget (public id + token; the secret auth key stays on the API).
+    NEXT_PUBLIC_MSG91_WIDGET_ID: process.env.MSG91_WIDGET_ID ?? "",
+    NEXT_PUBLIC_MSG91_WIDGET_TOKEN: process.env.MSG91_WIDGET_TOKEN ?? "",
   },
   partialPrefetching: true,
   // `next dev` through an ngrok tunnel (testing live Razorpay on an https

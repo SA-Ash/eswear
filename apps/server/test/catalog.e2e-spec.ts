@@ -82,7 +82,7 @@ describe("T08 catalog & inventory", () => {
         kind: "brief",
         inseam: 5,
         mrpPaise: 149900,
-        sizes: ["S", "M", "L", "XL", "XXL"],
+        sizes: ["XS", "S", "M", "L", "XL", "XXL"],
         sale: { name: "Launch sale", percentOff: 40 },
         inStock: true,
       });
@@ -111,7 +111,7 @@ describe("T08 catalog & inventory", () => {
 
     it("shows variants with stock states matching the product page", async () => {
       const { body } = await http().get("/v1/products/shield-boxer-brief").expect(200);
-      expect(body.variants).toHaveLength(20);
+      expect(body.variants).toHaveLength(24);
       const v = (color: string, size: string) =>
         body.variants.find((x: { color: string; size: string }) => x.color === color && x.size === size);
       expect(v("black", "XXL")).toMatchObject({ sku: "SBB-5-BLK-XXL", stock: "out_of_stock", left: null });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { contactApi, type Me } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
+import { msg91Configured, msg91ResendOtp, msg91SendOtp, msg91VerifyOtp } from "@/lib/msg91";
 
 const RESEND_SECONDS = 60;
 
@@ -47,6 +48,9 @@ export default function ContactOtpField({
   const [message, setMessage] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  // Phone numbers go through the MSG91 OTP Widget when it's configured.
+  const viaMsg91 = kind === "phone" && msg91Configured();
+  const [reqId, setReqId] = useState("");
 
   // Tick once a second while the countdown runs.
   useEffect(() => {
@@ -65,7 +69,9 @@ export default function ContactOtpField({
         {label}
         <div className="relative mt-1.5">
           <input value={accountValue} readOnly className={`${inputBase} border-line pr-24 text-ink/80`} />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-success">✓ Verified</span>
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-success">
+            ✓ Verified
+          </span>
         </div>
       </label>
     );
@@ -79,12 +85,21 @@ export default function ContactOtpField({
     setBusy("send");
     setMessage(null);
     try {
-      const res = await contactApi.sendOtp(value.trim());
+      let resendInSec = RESEND_SECONDS;
+      if (viaMsg91) {
+        setReqId(
+          sentTo === value.trim() && reqId
+            ? await msg91ResendOtp(value.trim(), reqId)
+            : await msg91SendOtp(value.trim()),
+        );
+      } else {
+        resendInSec = (await contactApi.sendOtp(value.trim())).resendInSec || RESEND_SECONDS;
+      }
       setSentTo(value.trim());
       setCode("");
       const start = Date.now();
       setNow(start);
-      setResendAt(start + (res.resendInSec || RESEND_SECONDS) * 1000);
+      setResendAt(start + resendInSec * 1000);
     } catch (err) {
       setMessage(errorMessage(err));
     } finally {
@@ -97,7 +112,11 @@ export default function ContactOtpField({
     setBusy("verify");
     setMessage(null);
     try {
-      onVerified(await contactApi.verify(sentTo, code));
+      onVerified(
+        viaMsg91
+          ? await contactApi.msg91(await msg91VerifyOtp(code, reqId))
+          : await contactApi.verify(sentTo, code),
+      );
     } catch (err) {
       setMessage(errorMessage(err));
     } finally {
@@ -129,7 +148,13 @@ export default function ContactOtpField({
           disabled={!canSend}
           className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1.5 text-[12px] text-ink underline underline-offset-2 disabled:text-muted disabled:no-underline"
         >
-          {busy === "send" ? "Sending…" : secondsLeft > 0 ? `Resend in ${mmss(secondsLeft)}` : sentTo ? "Resend OTP" : "Send OTP"}
+          {busy === "send"
+            ? "Sending…"
+            : secondsLeft > 0
+              ? `Resend in ${mmss(secondsLeft)}`
+              : sentTo
+                ? "Resend OTP"
+                : "Send OTP"}
         </button>
       </div>
 

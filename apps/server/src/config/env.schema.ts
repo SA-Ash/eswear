@@ -20,6 +20,12 @@ export const EnvSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     /** Browser origins allowed to make mutating requests (comma-separated). */
     WEB_ORIGINS: csv.default(["http://localhost:3000"]),
+    /**
+     * Express "trust proxy": how to find the client IP behind proxies (rate
+     * limits). A hop count ("1") or a list such as "loopback, linklocal,
+     * uniquelocal" (AWS: Caddy and the website on the private Docker network).
+     */
+    TRUST_PROXY: z.string().default("1"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 
     /** Must point at a replica set (transactions). Database name in the path. */
@@ -48,6 +54,9 @@ export const EnvSchema = z
     MSG91_OTP_TEMPLATE_ID: z.string().optional(),
     /** WhatsApp Business number registered in MSG91 (digits, with country code). */
     MSG91_WHATSAPP_NUMBER: z.string().optional(),
+    /** MSG91 OTP Widget (login codes; MSG91's default template until DLT). Public: also used in the browser. */
+    MSG91_WIDGET_ID: z.string().optional(),
+    MSG91_WIDGET_TOKEN: z.string().optional(),
     /** DLT template ids for the non-OTP SMS, by template key, e.g. {"order.confirmed":"64f…"}. SMS is skipped for keys without one. */
     MSG91_TEMPLATE_IDS: z
       .string()

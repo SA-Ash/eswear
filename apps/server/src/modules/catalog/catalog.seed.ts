@@ -82,10 +82,14 @@ const DEFAULT_STOCK = 100;
 
 /** Starting stock that differs from the default (matches the storefront's demo states). */
 const STARTING_STOCK: Record<string, number> = {
+  [WASH_BAG_SKU]: 500,
+};
+
+/** Test fixture: sold-out and low-stock variants, so those states have something to show. */
+export const DEMO_STOCK_STATES: Record<string, number> = {
   [briefSku(5, "sand", "XXL")]: 0,
   [briefSku(5, "black", "XXL")]: 0,
   [briefSku(7, "black", "L")]: 9,
-  [WASH_BAG_SKU]: 500,
 };
 
 /**
@@ -169,6 +173,8 @@ export async function seedCatalog(deps: {
   range?: CatalogRange;
   /** MRP per pair; the default is BRIEF_MRP_PAISE. */
   briefMrpPaise?: number;
+  /** Starting stock for new SKUs that differs from the default (tests: DEMO_STOCK_STATES). */
+  stockOverrides?: Record<string, number>;
   /** The launch sale's discount; the default is LAUNCH_SALE. */
   launchSale?: { percentOff: number; amountOffPaise?: number };
 }): Promise<{ products: number; newSkus: number; saleCreated: boolean }> {
@@ -184,7 +190,7 @@ export async function seedCatalog(deps: {
       .lean<ProductRecord>();
     ids.push(doc!);
     for (const v of p.variants) {
-      const qty = STARTING_STOCK[v.sku] ?? DEFAULT_STOCK;
+      const qty = deps.stockOverrides?.[v.sku] ?? STARTING_STOCK[v.sku] ?? DEFAULT_STOCK;
       const r = await deps.inventory.updateOne(
         { sku: v.sku },
         {

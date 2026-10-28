@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   # Production deploys are started by hand (Actions → CI → Run workflow on main)
-  # and wait for approval on the "production" environment (docs/deploy/production.md).
+  # and wait for approval on the "production" environment (docs/deploy/aws.md).
   workflow_dispatch:
 
 concurrency:
@@ -55,137 +55,101 @@ jobs:
         env:
           API_ORIGIN: http://localhost:4000
 
-  deploy-staging:
-    name: Deploy to staging
+  deploy-aws:
+    name: Deploy to AWS (production)
     needs: verify
-    # Turned on by the repo variable STAGING_ENABLED=true once staging exists
-    # (see docs/deploy/staging.md). Until then CI stays green and this is skipped.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_ENABLED == 'true'
+    # Manual only (Run workflow on main), once AWS_DEPLOY_ENABLED=true. The
+    # "production" environment should require a reviewer's approval.
+    # Builds both images for the EC2 instance's CPU, pushes them to ECR, then
+    # runs /opt/eswear/deploy.sh on the instance through AWS SSM (no SSH).
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment:
-      name: staging
-      url: ${{ vars.STAGING_WEB_URL }}
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL }}
     permissions:
       contents: read
-      packages: write
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/eswear-server
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      REGISTRY: ${{ vars.ECR_REGISTRY }}
+      # t3 / t8i / c7i-flex = linux/amd64 · t4g (Graviton) = linux/arm64
+      PLATFORM: ${{ vars.AWS_PLATFORM || 'linux/amd64' }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Image name (lowercase)
-        id: image
-        run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
+      - uses: aws-actions/configure-aws-credentials@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      # GitHub's free runners are x86; arm64 images (if AWS_PLATFORM asks) build under emulation.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
 
       - name: Build and push server image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/server/Dockerfile
+          platforms: ${{ env.PLATFORM }}
           push: true
           tags: |
-            ${{ steps.image.outputs.name }}:staging
-            ${{ steps.image.outputs.name }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ${{ env.REGISTRY }}/eswear-server:${{ github.sha }}
+            ${{ env.REGISTRY }}/eswear-server:production
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
 
-      - name: Run migrations (safe to run twice)
-        run: |
-          docker run --rm \
-            -e NODE_ENV=production \
-            -e MONGO_URL="${{ secrets.STAGING_MONGO_URL }}" \
-            "${{ steps.image.outputs.name }}:${{ github.sha }}" migrate
-
-      - name: Deploy api and worker
-        # Deploy hooks of the hosting platform's two services (Render: Deploy Hook URL),
-        # pointing them at this commit's image.
-        run: |
-          image="${{ steps.image.outputs.name }}:${{ github.sha }}"
-          for hook in "${{ secrets.STAGING_API_DEPLOY_HOOK }}" "${{ secrets.STAGING_WORKER_DEPLOY_HOOK }}"; do
-            curl -fsS -X POST "${hook}&imgURL=$(printf %s "$image" | jq -sRr @uri)" > /dev/null
-          done
-
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Build and push website image
+        uses: docker/build-push-action@v6
         with:
-          node-version: 22
-          cache: pnpm
+          context: .
+          file: apps/web/Dockerfile
+          platforms: ${{ env.PLATFORM }}
+          push: true
+          build-args: |
+            API_ORIGIN=http://api:4000
+            GOOGLE_OAUTH_CLIENT_ID=${{ vars.GOOGLE_OAUTH_CLIENT_ID }}
+            REFILL_CHECKOUT_ENABLED=${{ vars.REFILL_CHECKOUT_ENABLED || 'false' }}
+            FREE_DELIVERY=${{ vars.FREE_DELIVERY || 'true' }}
+            COD_ENABLED=${{ vars.COD_ENABLED || 'false' }}
+            EXPRESS_DELIVERY_ENABLED=${{ vars.EXPRESS_DELIVERY_ENABLED || 'false' }}
+            MSG91_WIDGET_ID=${{ vars.MSG91_WIDGET_ID }}
+            MSG91_WIDGET_TOKEN=${{ vars.MSG91_WIDGET_TOKEN }}
+          tags: |
+            ${{ env.REGISTRY }}/eswear-web:${{ github.sha }}
+            ${{ env.REGISTRY }}/eswear-web:production
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
-      - name: Deploy web (Vercel)
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Deploy on the instance (SSM)
         run: |
-          pnpm dlx vercel@latest pull --yes --environment=preview --token="$VERCEL_TOKEN"
-          pnpm dlx vercel@latest build --token="$VERCEL_TOKEN"
-          url=$(pnpm dlx vercel@latest deploy --prebuilt --token="$VERCEL_TOKEN")
-          pnpm dlx vercel@latest alias set "$url" "${{ vars.STAGING_WEB_DOMAIN }}" --token="$VERCEL_TOKEN"
-
-      - name: Wait for /ready on staging
-        run: |
-          for i in $(seq 60); do
-            if curl -fsS "${{ vars.STAGING_API_URL }}/ready"; then echo; exit 0; fi
+          id=$(aws ssm send-command \
+            --instance-ids "${{ vars.AWS_INSTANCE_ID }}" \
+            --document-name AWS-RunShellScript \
+            --comment "eswear ${{ github.sha }}" \
+            --parameters 'commands=["sudo -u ec2-user /opt/eswear/deploy.sh ${{ github.sha }}"]' \
+            --query Command.CommandId --output text)
+          for i in $(seq 90); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.AWS_INSTANCE_ID }}" --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in
+              Success) break ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.AWS_INSTANCE_ID }}" --query StandardErrorContent --output text
+                exit 1 ;;
+            esac
             sleep 10
           done
-          echo "Staging API did not become ready" >&2
-          exit 1
-
-  deploy-production:
-    name: Deploy to production
-    needs: verify
-    # Manual only (Run workflow on main), once PRODUCTION_ENABLED=true. The
-    # "production" environment should require a reviewer's approval.
-    # Render builds the api + worker from this commit (render.yaml) and runs
-    # migrations before switching over; Vercel builds the website.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PRODUCTION_ENABLED == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment:
-      name: production
-      url: ${{ vars.PRODUCTION_WEB_URL }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy api and worker (Render)
-        run: |
-          for hook in "${{ secrets.PRODUCTION_API_DEPLOY_HOOK }}" "${{ secrets.PRODUCTION_WORKER_DEPLOY_HOOK }}"; do
-            curl -fsS -X POST "${hook}&ref=${{ github.sha }}" > /dev/null
-          done
-
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Deploy web (Vercel, production)
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          pnpm dlx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
-          pnpm dlx vercel@latest build --prod --token="$VERCEL_TOKEN"
-          pnpm dlx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.AWS_INSTANCE_ID }}" --query StandardOutputContent --output text
 
       - name: Wait for /ready in production
         run: |
-          # Render builds the image first (several minutes), then migrates and swaps.
-          for i in $(seq 120); do
+          for i in $(seq 60); do
             if curl -fsS "${{ vars.PRODUCTION_API_URL }}/ready"; then echo; exit 0; fi
-            sleep 15
+            sleep 10
           done
           echo "Production API did not become ready" >&2
           exit 1

@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authApi, type AuthResponse } from "@/lib/api/auth";
 import { errorMessage, toApiError } from "@/lib/api/client";
+import { msg91Configured, msg91ResendOtp, msg91SendOtp, msg91VerifyOtp } from "@/lib/msg91";
 import { setSignedIn } from "@/lib/store";
 import { authInput } from "./AuthShell";
-import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED } from "@/lib/features";
+import { EMAIL_AUTH_ENABLED, GOOGLE_AUTH_ENABLED, PASSWORDLESS_AUTH } from "@/lib/features";
+import CodeInput from "./CodeInput";
+import DevCodeHint from "./DevCodeHint";
 import GoogleButton from "./GoogleButton";
 import { EyeIcon } from "./icons";
 import ResetPassword from "./ResetPassword";
@@ -98,100 +101,304 @@ export default function LoginForm({
 
       {/* Google sign-in: switched off for now (lib/features.ts). */}
       {GOOGLE_AUTH_ENABLED && (
-        <GoogleButton className="mt-7" busy={busy === "google"} onToken={(token) => void finish("google", token)} />
+        <GoogleButton
+          className="mt-7"
+          busy={busy === "google"}
+          onToken={(token) => void finish("google", token)}
+        />
       )}
 
-      <div className="my-6 flex items-center gap-4 text-xs text-muted">
-        <span className="h-px flex-1 bg-line" />
-        or
-        <span className="h-px flex-1 bg-line" />
-      </div>
+      {GOOGLE_AUTH_ENABLED ? (
+        <div className="my-6 flex items-center gap-4 text-xs text-muted">
+          <span className="h-px flex-1 bg-line" />
+          or
+          <span className="h-px flex-1 bg-line" />
+        </div>
+      ) : (
+        <div className="mt-7" />
+      )}
 
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSubmitted(true);
-          if (!Object.values(errors).some(Boolean)) finish("form");
-        }}
-        className="space-y-5 text-xs"
-      >
+      {/* No passwords (lib/features.ts): a code by SMS instead. */}
+      {PASSWORDLESS_AUTH ? (
+        <OtpLoginFields onDone={onDone} submitLabel={submitLabel} onNewAccount={onNewGoogleAccount} />
+      ) : (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmitted(true);
+            if (!Object.values(errors).some(Boolean)) finish("form");
+          }}
+          className="space-y-5 text-xs"
+        >
+          <label className="block text-ink/80">
+            {EMAIL_AUTH_ENABLED ? "Email or mobile number" : "Mobile number"}
+            <input
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              autoComplete={EMAIL_AUTH_ENABLED ? "username" : "tel"}
+              inputMode={EMAIL_AUTH_ENABLED ? undefined : "tel"}
+              placeholder={EMAIL_AUTH_ENABLED ? "you@email.com" : "98765 43210"}
+              className={`${authInput} ${show("id") ? "border-accent" : "border-line focus:border-ink"}`}
+            />
+            {show("id") && <span className="mt-1 block text-accent">{show("id")}</span>}
+          </label>
+          <div>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="login-password" className="text-ink/80">
+                Password
+              </label>
+              <button type="button" onClick={() => setResetting(true)} className="link-underline text-ink">
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                placeholder="Password"
+                className={`${authInput} pr-12 ${show("password") ? "border-accent" : "border-line focus:border-ink"}`}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 p-1 text-muted hover:text-ink"
+              >
+                <EyeIcon open={showPassword} />
+              </button>
+            </div>
+            {show("password") && <span className="mt-1 block text-accent">{show("password")}</span>}
+          </div>
+          <label className="flex cursor-pointer items-center gap-2.5 text-ink/80">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 accent-ink"
+            />
+            Keep me logged in
+          </label>
+          {error && (
+            <p className="text-accent" role="alert">
+              {error}
+              {notRegistered && (
+                <>
+                  {" "}
+                  <a href={switchAuthHref("/signup")} className="text-ink underline underline-offset-2">
+                    Sign up
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy !== null}
+            className="w-full bg-ink py-4 text-[13px] text-white hover:bg-ink/85 disabled:bg-ink/70"
+          >
+            {busy === "form" ? "Logging in…" : submitLabel}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+const RESEND_SECONDS = 60;
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Passwordless log in: mobile number → code by SMS → logged in. */
+function OtpLoginFields({
+  onDone,
+  submitLabel,
+  onNewAccount,
+}: {
+  onDone: () => void;
+  submitLabel: string;
+  /** MSG91: a number with no account becomes one; hand over to the sign-up onboarding. */
+  onNewAccount?: (res: AuthResponse) => void;
+}) {
+  // MSG91 OTP Widget when configured (SMS without DLT); else our own codes.
+  const viaMsg91 = msg91Configured();
+  const [reqId, setReqId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [channel, setChannel] = useState<"email" | "sms" | "whatsapp">("sms");
+  const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
+  const [remember, setRemember] = useState(true);
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notRegistered, setNotRegistered] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick once a second while the resend countdown runs.
+  useEffect(() => {
+    if (!resendAt) return;
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n >= resendAt) clearInterval(t);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [resendAt]);
+
+  const phoneError = !isMobile(phone) ? "Enter your 10-digit mobile number" : undefined;
+  const code = digits.join("");
+  const secondsLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
+  async function sendCode() {
+    setBusy(true);
+    setError(null);
+    setNotRegistered(false);
+    try {
+      let resendInSec = RESEND_SECONDS;
+      if (viaMsg91) {
+        // First send, or resend for the same request.
+        setReqId(
+          sentTo && reqId ? await msg91ResendOtp(phone.trim(), reqId) : await msg91SendOtp(phone.trim()),
+        );
+        setSentTo(
+          `+91 ${phone
+            .replace(/\D/g, "")
+            .slice(-10)
+            .replace(/(\d{5})(\d{5})/, "$1 $2")}`,
+        );
+        setChannel("sms");
+      } else {
+        const res = await authApi.sendOtp("login", phone.trim());
+        setSentTo(res.sentTo);
+        setChannel(res.channel);
+        resendInSec = res.resendInSec || RESEND_SECONDS;
+      }
+      setDigits(Array(6).fill(""));
+      setSubmitted(false);
+      const start = Date.now();
+      setNow(start);
+      setResendAt(start + resendInSec * 1000);
+    } catch (err) {
+      setError(errorMessage(err));
+      setNotRegistered(toApiError(err).code === "ACCOUNT_NOT_FOUND");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logIn() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = viaMsg91
+        ? await authApi.msg91(await msg91VerifyOtp(code, reqId), remember)
+        : await authApi.loginWithOtp(phone.trim(), code, remember);
+      setSignedIn(res.user);
+      if (res.isNew && onNewAccount) return onNewAccount(res);
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setSubmitted(true);
+        if (!sentTo) {
+          if (!phoneError) void sendCode();
+        } else if (code.length === 6) void logIn();
+      }}
+      className="space-y-5 text-xs"
+    >
+      {!sentTo ? (
         <label className="block text-ink/80">
-          {EMAIL_AUTH_ENABLED ? "Email or mobile number" : "Mobile number"}
+          Mobile number
           <input
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            autoComplete={EMAIL_AUTH_ENABLED ? "username" : "tel"}
-            inputMode={EMAIL_AUTH_ENABLED ? undefined : "tel"}
-            placeholder={EMAIL_AUTH_ENABLED ? "you@email.com" : "98765 43210"}
-            className={`${authInput} ${show("id") ? "border-accent" : "border-line focus:border-ink"}`}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            autoComplete="tel"
+            inputMode="tel"
+            placeholder="98765 43210"
+            autoFocus
+            className={`${authInput} ${submitted && phoneError ? "border-accent" : "border-line focus:border-ink"}`}
           />
-          {show("id") && <span className="mt-1 block text-accent">{show("id")}</span>}
+          {submitted && phoneError && <span className="mt-1 block text-accent">{phoneError}</span>}
         </label>
+      ) : (
         <div>
-          <div className="flex items-baseline justify-between">
-            <label htmlFor="login-password" className="text-ink/80">
-              Password
-            </label>
+          <p className="text-[13px] text-ink/75">
+            We sent a 6-digit code to <span className="text-ink">{sentTo}</span>.{" "}
             <button
               type="button"
-              onClick={() => setResetting(true)}
+              onClick={() => {
+                setSentTo(null);
+                setReqId("");
+              }}
               className="link-underline text-ink"
             >
-              Forgot password?
+              Change number
             </button>
+          </p>
+          {!viaMsg91 && <DevCodeHint channel={channel} />}
+          <div className="mt-5">
+            <CodeInput value={digits} onChange={setDigits} invalid={!!error && !busy} />
           </div>
-          <div className="relative">
-            <input
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              placeholder="Password"
-              className={`${authInput} pr-12 ${show("password") ? "border-accent" : "border-line focus:border-ink"}`}
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 p-1 text-muted hover:text-ink"
-            >
-              <EyeIcon open={showPassword} />
-            </button>
-          </div>
-          {show("password") && <span className="mt-1 block text-accent">{show("password")}</span>}
-        </div>
-        <label className="flex cursor-pointer items-center gap-2.5 text-ink/80">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-            className="h-4 w-4 accent-ink"
-          />
-          Keep me logged in
-        </label>
-        {error && (
-          <p className="text-accent" role="alert">
-            {error}
-            {notRegistered && (
-              <>
-                {" "}
-                <a href={switchAuthHref("/signup")} className="text-ink underline underline-offset-2">
-                  Sign up
-                </a>
-              </>
+          {submitted && code.length !== 6 && (
+            <span className="mt-2 block text-accent">Enter the 6-digit code</span>
+          )}
+          <p className="mt-3 text-[11px] text-muted">
+            {secondsLeft > 0 ? (
+              `Resend code in ${mmss(secondsLeft)}`
+            ) : (
+              <button
+                type="button"
+                onClick={() => void sendCode()}
+                disabled={busy}
+                className="link-underline text-ink"
+              >
+                Resend code
+              </button>
             )}
           </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy !== null}
-          className="w-full bg-ink py-4 text-[13px] text-white hover:bg-ink/85 disabled:bg-ink/70"
-        >
-          {busy === "form" ? "Logging in…" : submitLabel}
-        </button>
-      </form>
-    </div>
+        </div>
+      )}
+      <label className="flex cursor-pointer items-center gap-2.5 text-ink/80">
+        <input
+          type="checkbox"
+          checked={remember}
+          onChange={(e) => setRemember(e.target.checked)}
+          className="h-4 w-4 accent-ink"
+        />
+        Keep me logged in
+      </label>
+      {error && (
+        <p className="text-accent" role="alert">
+          {error}
+          {notRegistered && (
+            <>
+              {" "}
+              <a href={switchAuthHref("/signup")} className="text-ink underline underline-offset-2">
+                Sign up
+              </a>
+            </>
+          )}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full bg-ink py-4 text-[13px] text-white hover:bg-ink/85 disabled:bg-ink/70"
+      >
+        {busy ? (sentTo ? "Logging in…" : "Sending code…") : sentTo ? submitLabel : "Send OTP"}
+      </button>
+    </form>
   );
 }

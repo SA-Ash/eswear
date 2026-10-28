@@ -105,7 +105,7 @@ describe("T07 users, addresses, uploads", () => {
       const partial = await c.patch("/me/fit", { inseam: null }).expect(200);
       expect(partial.body.fit).toEqual({ size: "L", inseam: null, phoneCarry: "right_front" });
       await c.patch("/me/fit", { inseam: 4 }).expect(400);
-      await c.patch("/me/fit", { size: "XS" }).expect(400);
+      await c.patch("/me/fit", { size: "XXXL" }).expect(400);
     });
 
     it("saves notification preferences", async () => {

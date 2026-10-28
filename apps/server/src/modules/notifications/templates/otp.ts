@@ -7,7 +7,7 @@ export interface OtpData {
 }
 
 function otpTemplate(
-  purpose: "sign up" | "reset your password" | "verify this contact",
+  purpose: "sign up" | "reset your password" | "verify this contact" | "log in",
   heading: string,
 ): NotificationTemplate<OtpData> {
   const line = (d: OtpData) =>
@@ -45,3 +45,4 @@ function otpTemplate(
 export const otpSignup = otpTemplate("sign up", "Your sign-up code");
 export const otpReset = otpTemplate("reset your password", "Reset your password");
 export const otpContact = otpTemplate("verify this contact", "Verify your contact");
+export const otpLogin = otpTemplate("log in", "Your log-in code");

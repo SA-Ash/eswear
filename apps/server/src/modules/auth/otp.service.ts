@@ -64,7 +64,9 @@ export class OtpService {
     const channel: Channel = target.kind === "email" ? "email" : via;
     await this.notifications.send({
       to: target.kind === "email" ? { email: target.value } : { phone: target.value },
-      template: purpose === "signup" ? "otp.signup" : purpose === "reset" ? "otp.reset" : "otp.contact",
+      template: (
+        { signup: "otp.signup", reset: "otp.reset", contact: "otp.contact", login: "otp.login" } as const
+      )[purpose],
       channels: [channel],
       data: { code, expiresInMinutes: OTP_TTL_SEC / 60 },
       critical: true,

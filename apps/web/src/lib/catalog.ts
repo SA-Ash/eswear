@@ -5,7 +5,7 @@ import { LAUNCH_RANGE } from "@eswear/shared";
 
 export type ColorId = "black" | "graphite" | "navy" | "sand";
 export type Inseam = 3 | 5 | 7;
-export type Size = "S" | "M" | "L" | "XL" | "XXL";
+export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL";
 export type Pack = "single" | "3-pack" | "refill";
 
 // Prices are in INR, MRP per pair, inclusive of GST.
@@ -29,10 +29,10 @@ const ALL_COLORS: { id: ColorId; name: string; hex: string }[] = [
   { id: "sand", name: "Sand", hex: "#d4c8b4" },
 ];
 
-const ALL_SIZES: Size[] = ["S", "M", "L", "XL", "XXL"];
+const ALL_SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 const ALL_INSEAMS: Inseam[] = [3, 5, 7];
 
-/** On sale now: one style in three colours and three sizes (packages/shared LAUNCH_RANGE). */
+/** On sale now: one style in three colours and five sizes, S–XXL (packages/shared LAUNCH_RANGE). */
 export const COLORS = ALL_COLORS.filter((c) => LAUNCH_RANGE.colors.includes(c.id));
 export const SIZES = ALL_SIZES.filter((s) => LAUNCH_RANGE.sizes.includes(s));
 export const INSEAMS = ALL_INSEAMS.filter((i) => LAUNCH_RANGE.inseams.includes(i));

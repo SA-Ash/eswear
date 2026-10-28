@@ -11,7 +11,7 @@ export const PasswordSchema = z
   .regex(/\d/, "Add a number");
 
 /** `contact`: verifying an email / mobile number added to a signed-in account (checkout). */
-export const OtpPurposeSchema = z.enum(["signup", "reset", "contact"]);
+export const OtpPurposeSchema = z.enum(["signup", "reset", "contact", "login"]);
 export type OtpPurpose = z.infer<typeof OtpPurposeSchema>;
 
 /** Email address or Indian mobile number, as typed. */
@@ -55,7 +55,8 @@ export const OtpVerifyResponseSchema = z.object({
 
 export const SignupSchema = z.object({
   signupToken: z.string().min(10).max(4096),
-  password: PasswordSchema,
+  /** Optional: accounts can be passwordless (sign in with a code, POST /auth/login/otp). */
+  password: PasswordSchema.optional(),
   firstName: z.string().trim().max(60).optional(),
   lastName: z.string().trim().max(60).optional(),
   keepLoggedIn: z.boolean().default(true),
@@ -67,6 +68,20 @@ export const LoginSchema = z.object({
   password: z.string().min(1, "Enter your password").max(128),
   keepLoggedIn: z.boolean().default(true),
 });
+
+/** Passwordless log in: the code sent by POST /auth/otp/send with purpose "login". */
+export const LoginOtpSchema = z.object({
+  target,
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  keepLoggedIn: z.boolean().default(true),
+});
+
+/** MSG91 OTP Widget: the access token the widget returns once the code is right. */
+export const Msg91LoginSchema = z.object({
+  accessToken: z.string().min(10).max(4096),
+  keepLoggedIn: z.boolean().default(true),
+});
+export const Msg91ContactSchema = z.object({ accessToken: z.string().min(10).max(4096) });
 
 export const GoogleLoginSchema = z.object({
   idToken: z.string().min(10).max(8192),

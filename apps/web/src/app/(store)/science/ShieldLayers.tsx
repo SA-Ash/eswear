@@ -13,12 +13,12 @@ const LAYERS = [
     body: "Fine stainless steel fibers knitted into a flexible, conductive mesh. Reflects RF energy outward and keeps its shielding wash after wash.",
   },
   {
-    name: "Inner · Brushed cotton lining",
-    body: "Keeps the steel layer off your skin. Soft, breathable and moisture-wicking.",
+    name: "Inner · Modal lining",
+    body: "Keeps the steel layer off your skin. Soft, breathable modal against the body.",
   },
 ];
 
-// Photo with the shield zone marked, plus the layer list. Hovering or focusing a
+// Photo with the shielded zone marked, plus the layer list. Hovering or focusing a
 // layer highlights it; the core layer is highlighted by default.
 export default function ShieldLayers() {
   const [active, setActive] = useState(1);
@@ -28,19 +28,19 @@ export default function ShieldLayers() {
       <div className="relative aspect-square w-full overflow-hidden bg-[#e9e7e1]">
         <Image
           src="/products/black.jpg"
-          alt="Shield Boxer Brief with the shield zone marked"
+          alt="Shield Boxer Brief with the shielded zone marked"
           fill
           sizes="(min-width: 1024px) 45vw, 100vw"
           className="object-cover"
         />
-        {/* Shield zone overlay, positioned over the pouch area of the photo */}
+        {/* Shielded zone: the front pouch panel, between the two seams (photo cropped to a square). */}
         <div
-          className={`absolute left-[44%] top-[46%] h-[30%] w-[27%] border border-dashed transition-colors ${
+          className={`absolute left-[24%] top-[33%] h-[35%] w-[25%] border border-dashed transition-colors ${
             active === 1 ? "border-[#e0a37f]" : "border-white/70"
           }`}
         >
           <span className="absolute -top-6 left-0 bg-white px-1.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-ink">
-            SHIELD ZONE
+            SHIELDED ZONE
           </span>
         </div>
       </div>

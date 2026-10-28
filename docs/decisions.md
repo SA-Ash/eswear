@@ -108,34 +108,33 @@ From the site copy ("60-night wear trial. If they're not your favourite pair, se
 
 ## 7. Providers — Default assumed
 
-| Need                   | Choice                                                                                 | Notes                                                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| SMS OTP + WhatsApp     | **MSG91** (both channels, one vendor)                                                  | Gupshup is the alternative. SMS needs **DLT registration + template approval** (can take 1–2 weeks: start now).          |
-| Email                  | **Resend** to start; SES later if volume grows                                         | Needs domain verification (SPF, DKIM) on eswear.in. Local dev uses Mailpit.                                              |
-| Payments               | **Razorpay**                                                                           | Test keys first; enable recurring payments.                                                                              |
-| Shipping               | **Shiprocket**                                                                         | API user + pickup address (the Hyderabad office).                                                                        |
-| Address search         | **Google Places / Geocoding**                                                          | Browser-restricted key; the frontend already falls back to OpenStreetMap without a key.                                  |
-| Database               | **MongoDB Atlas**, Mumbai (`ap-south-1`)                                               | M10+ for production; replica set required (transactions).                                                                |
-| Cache/queues           | **Upstash Redis** (or ElastiCache)                                                     |                                                                                                                          |
-| Files                  | **AWS S3**, `ap-south-1`                                                               | Review photos, avatars, invoices, lab reports.                                                                           |
-| Errors                 | **Sentry**                                                                             | API + worker + web.                                                                                                      |
-| Hosting (staging/prod) | **Render** (api + worker from one Docker image) · **Vercel** (web) · **GHCR** (images) | Default assumed in T04; any platform that runs a Docker image with a deploy hook works. Setup: `docs/deploy/staging.md`. |
+| Need               | Choice                                                                                                                                        | Notes                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| SMS OTP + WhatsApp | **MSG91** (both channels, one vendor)                                                                                                         | Gupshup is the alternative. SMS needs **DLT registration + template approval** (can take 1–2 weeks: start now). |
+| Email              | **Resend** to start; SES later if volume grows                                                                                                | Needs domain verification (SPF, DKIM) on eswear.in. Local dev uses Mailpit.                                     |
+| Payments           | **Razorpay**                                                                                                                                  | Test keys first; enable recurring payments.                                                                     |
+| Shipping           | **Shiprocket**                                                                                                                                | API user + pickup address (the Hyderabad office).                                                               |
+| Address search     | **Google Places / Geocoding**                                                                                                                 | Browser-restricted key; the frontend already falls back to OpenStreetMap without a key.                         |
+| Database           | **MongoDB Atlas**, Mumbai (`ap-south-1`)                                                                                                      | M10+ for production; replica set required (transactions).                                                       |
+| Cache/queues       | **Upstash Redis** (or ElastiCache)                                                                                                            |                                                                                                                 |
+| Files              | **AWS S3**, `ap-south-1`                                                                                                                      | Review photos, avatars, invoices, lab reports.                                                                  |
+| Errors             | **Sentry**                                                                                                                                    | API + worker + web.                                                                                             |
+| Hosting (prod)     | **AWS**: one EC2 `t4g.small` in Mumbai running Caddy + website + API + worker + Redis (Docker Compose) · **ECR** (images) · **SSM** (deploys) | Replaced Render/Vercel (2026-10-28). Setup: `docs/deploy/aws.md`, files in `infra/aws/`.                        |
 
 ## 8. Accounts and credentials — **To do (you)**
 
 These need a person with company details and access to eswear.in DNS. Store every credential in a password manager; the variable names are already in `.env.example`.
 
-| Account                                                                              | Status      | Variables                                                             |
-| ------------------------------------------------------------------------------------ | ----------- | --------------------------------------------------------------------- |
-| Razorpay (test mode, recurring enabled, webhook secret)                              | Not started | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`   |
-| MSG91 (DLT entity + OTP template, WhatsApp templates: OTP, order confirmed, shipped) | Not started | `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_DLT_ENTITY_ID`            |
-| Resend (domain verified)                                                             | Not started | `RESEND_API_KEY`, `EMAIL_FROM`                                        |
-| Google OAuth client (web)                                                            | Not started | `GOOGLE_OAUTH_CLIENT_ID`                                              |
-| Google Maps (Places API (New) + Geocoding)                                           | Not started | `GOOGLE_MAPS_API_KEY`                                                 |
-| Shiprocket (API user, pickup address, webhook token)                                 | Not started | `SHIPROCKET_*`                                                        |
-| MongoDB Atlas (staging + production, Mumbai)                                         | Not started | `MONGO_URL`                                                           |
-| AWS (S3 bucket, IAM user)                                                            | Not started | `S3_*`                                                                |
-| Upstash Redis                                                                        | Not started | `REDIS_URL`                                                           |
-| Sentry                                                                               | Not started | `SENTRY_DSN`                                                          |
-| Render (staging api + worker services)                                               | Not started | deploy hooks → GitHub secrets (`docs/deploy/staging.md`)              |
-| Vercel (staging web project)                                                         | Not started | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` → GitHub secrets |
+| Account                                                                              | Status      | Variables                                                           |
+| ------------------------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------- |
+| Razorpay (test mode, recurring enabled, webhook secret)                              | Not started | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+| MSG91 (DLT entity + OTP template, WhatsApp templates: OTP, order confirmed, shipped) | Not started | `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_DLT_ENTITY_ID`          |
+| Resend (domain verified)                                                             | Not started | `RESEND_API_KEY`, `EMAIL_FROM`                                      |
+| Google OAuth client (web)                                                            | Not started | `GOOGLE_OAUTH_CLIENT_ID`                                            |
+| Google Maps (Places API (New) + Geocoding)                                           | Not started | `GOOGLE_MAPS_API_KEY`                                               |
+| Shiprocket (API user, pickup address, webhook token)                                 | Not started | `SHIPROCKET_*`                                                      |
+| MongoDB Atlas (staging + production, Mumbai)                                         | Not started | `MONGO_URL`                                                         |
+| AWS (S3 bucket, IAM user)                                                            | Not started | `S3_*`                                                              |
+| Upstash Redis                                                                        | Not started | `REDIS_URL`                                                         |
+| Sentry                                                                               | Not started | `SENTRY_DSN`                                                        |
+| AWS (EC2, ECR, S3, SSM, IAM)                                                         | Not started | `AWS_*` GitHub secrets/variables (`docs/deploy/aws.md`)             |
