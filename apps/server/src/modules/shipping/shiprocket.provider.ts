@@ -75,17 +75,7 @@ export class ShiprocketProvider implements ShippingProvider {
         order_id: req.orderNumber,
         order_date: istDateTime(req.orderDate),
         pickup_location: this.pickup.location,
-        billing_customer_name: req.address.name.split(" ")[0],
-        billing_last_name: req.address.name.split(" ").slice(1).join(" "),
-        billing_address: req.address.line1,
-        billing_address_2: req.address.line2,
-        billing_city: req.address.city,
-        billing_state: req.address.state,
-        billing_pincode: req.address.pin,
-        billing_country: "India",
-        billing_email: req.address.email ?? "",
-        billing_phone: req.address.phone.replace(/^\+91/, ""),
-        shipping_is_billing: true,
+        ...shiprocketParties(req),
         order_items: req.items.map((i) => ({
           name: i.name,
           sku: i.sku,
@@ -202,4 +192,43 @@ function istDateTime(d: Date): string {
   }).formatToParts(d);
   const get = (t: string) => p.find((x) => x.type === t)!.value;
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
+const digits10 = (phone: string) => phone.replace(/^\+91/, "");
+
+/**
+ * Billing = the buyer, so Shiprocket's WhatsApp/SMS tracking updates reach the
+ * number the order was placed with. When the delivery address has a different
+ * phone, it goes in separate shipping fields so the courier calls the recipient.
+ */
+export function shiprocketParties(req: Pick<ShipmentRequest, "address" | "buyerPhone">) {
+  const a = req.address;
+  const first = a.name.split(" ")[0];
+  const last = a.name.split(" ").slice(1).join(" ");
+  const buyer = digits10(req.buyerPhone ?? a.phone);
+  const place = {
+    address: a.line1,
+    address_2: a.line2,
+    city: a.city,
+    state: a.state,
+    pincode: a.pin,
+    country: "India",
+  };
+  const billing = {
+    billing_customer_name: first,
+    billing_last_name: last,
+    ...Object.fromEntries(Object.entries(place).map(([k, v]) => [`billing_${k}`, v])),
+    billing_email: a.email ?? "",
+    billing_phone: buyer,
+  };
+  if (buyer === digits10(a.phone)) return { ...billing, shipping_is_billing: true };
+  return {
+    ...billing,
+    shipping_is_billing: false,
+    shipping_customer_name: first,
+    shipping_last_name: last,
+    ...Object.fromEntries(Object.entries(place).map(([k, v]) => [`shipping_${k}`, v])),
+    shipping_email: a.email ?? "",
+    shipping_phone: digits10(a.phone),
+  };
 }

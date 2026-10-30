@@ -37,6 +37,8 @@ export interface ShipmentRequest {
   orderNumber: string;
   orderDate: Date;
   address: ShipmentAddress;
+  /** The number the order was placed with; Shiprocket's WhatsApp/SMS updates go here. Defaults to the address phone. */
+  buyerPhone?: string;
   items: { name: string; sku: string; units: number; sellingPricePaise: number; hsn: string }[];
   paymentMethod: "prepaid" | "cod";
   /** Order total; for COD the courier collects this. */

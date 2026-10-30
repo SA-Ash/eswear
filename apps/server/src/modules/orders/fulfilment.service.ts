@@ -64,6 +64,7 @@ export class FulfilmentService {
       orderNumber: order.number,
       orderDate: order.placedAt ?? order.createdAt,
       address: { ...order.shippingAddress, email: order.contact.email ?? undefined },
+      buyerPhone: order.contact.phone,
       items: units.map((u) => ({
         name: u.name,
         sku: u.sku,
