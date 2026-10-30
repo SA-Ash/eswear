@@ -148,5 +148,6 @@ export class FulfilmentService {
 
   async notifyConfirmed(order: OrderRecord) {
     await this.notifier.orderMessage(order, "order.confirmed");
+    await this.notifier.salesAlert(order);
   }
 }

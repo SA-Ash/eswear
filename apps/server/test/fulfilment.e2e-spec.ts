@@ -88,6 +88,11 @@ describe("T13 fulfilment & order history", () => {
     await waitFor(() => mailTo("confirm@example.com", /confirmed/).length === 1);
     const sms = MemoryInbox.lastTo("+919876543210");
     expect(sms?.channel).toBe("sms");
+    // The sales inbox hears about every paid order.
+    await waitFor(() => mailTo("sales@eswear.in", new RegExp(`New order ${o.number}`)).length === 1);
+    const sales = mailTo("sales@eswear.in", /New order/)[0]!.message as { text: string };
+    expect(sales.text).toContain("Shielded Boxer Brief");
+    expect(sales.text).toContain("9876543210");
 
     const inv = await c.get(`/me/orders/${o.id}/invoice`).expect(200);
     expect(inv.body.number).toBe(doc!.invoice!.number);

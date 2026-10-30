@@ -16,6 +16,20 @@ export interface OrderMessageData {
   orderUrl: string;
 }
 
+/** New paid order, to the sales inbox (CONTACT_INBOX). */
+export interface NewOrderInternalData {
+  orderNumber: string;
+  total: string;
+  payment: string;
+  /** One line per item: "2 × Shielded Boxer Brief · Black · M". */
+  lines: string[];
+  customer: string;
+  phone: string;
+  email: string | null;
+  address: string;
+  eta: string | null;
+}
+
 export interface ReturnMessageData {
   firstName: string;
   orderNumber: string;
@@ -112,8 +126,7 @@ export const orderDelivered = simple<OrderMessageData>({
   key: "order.delivered",
   subject: (d) => `Order ${d.orderNumber} delivered`,
   heading: () => "Delivered",
-  line: (d) =>
-    `SWEAR order ${d.orderNumber} was delivered. Anything damaged? Tell us within 48 hours.`,
+  line: (d) => `SWEAR order ${d.orderNumber} was delivered. Anything damaged? Tell us within 48 hours.`,
   body: (d) =>
     `<p style="margin:0 0 12px">Order <b>${escapeHtml(d.orderNumber)}</b> was delivered.</p>
 <p style="margin:0;color:#6e6d68">If anything arrived damaged, reply to this email within 48 hours with photos and we'll replace it.</p>`,
@@ -165,3 +178,27 @@ export const returnRefunded = simple<ReturnMessageData>({
   whatsapp: "return_refunded",
   vars: (d) => ({ ret: d.returnNumber, amount: d.amount }),
 });
+
+export const orderInternal: NotificationTemplate<NewOrderInternalData> = {
+  category: "transactional",
+  email: (d) => ({
+    subject: `New order ${d.orderNumber} · ${d.total} paid`,
+    text: [
+      `New paid order ${d.orderNumber}: ${d.total} (${d.payment})`,
+      "",
+      ...d.lines,
+      "",
+      `Customer: ${d.customer} · ${d.phone}${d.email ? ` · ${d.email}` : ""}`,
+      `Ship to: ${d.address}`,
+      ...(d.eta ? [`Delivery: ${d.eta}`] : []),
+    ].join("\n"),
+    html: emailLayout({
+      preheader: `${d.total} · ${d.lines.join(", ")}`,
+      heading: `New order ${d.orderNumber}`,
+      bodyHtml: `<p style="margin:0 0 12px"><b>${escapeHtml(d.total)}</b> paid · ${escapeHtml(d.payment)}</p>
+<ul style="margin:0 0 16px;padding-left:18px">${d.lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+<p style="margin:0 0 6px"><b>${escapeHtml(d.customer)}</b> · ${escapeHtml(d.phone)}${d.email ? ` · ${escapeHtml(d.email)}` : ""}</p>
+<p style="margin:0 0 6px;color:#6e6d68">${escapeHtml(d.address)}</p>${d.eta ? `\n<p style="margin:0;color:#6e6d68">Delivery ${escapeHtml(d.eta)}</p>` : ""}`,
+    }),
+  }),
+};

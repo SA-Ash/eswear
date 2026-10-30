@@ -1,6 +1,8 @@
 import {
   orderConfirmed,
   orderDelivered,
+  orderInternal,
+  type NewOrderInternalData,
   type OrderMessageData,
   orderOutForDelivery,
   orderShipped,
@@ -34,6 +36,7 @@ export interface TemplateData {
   "order.shipped": OrderMessageData;
   "order.out_for_delivery": OrderMessageData;
   "order.delivered": OrderMessageData;
+  "order.internal": NewOrderInternalData;
   "return.requested": ReturnMessageData;
   "return.pickup_scheduled": ReturnMessageData;
   "return.refunded": ReturnMessageData;
@@ -58,6 +61,7 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "order.shipped": orderShipped,
   "order.out_for_delivery": orderOutForDelivery,
   "order.delivered": orderDelivered,
+  "order.internal": orderInternal,
   "return.requested": returnRequested,
   "return.pickup_scheduled": returnPickupScheduled,
   "return.refunded": returnRefunded,
