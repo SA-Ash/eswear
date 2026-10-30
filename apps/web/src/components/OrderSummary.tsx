@@ -144,7 +144,7 @@ export function SummaryTotals({ summary }: { summary: Summary }) {
 export function TrustNotes() {
   return (
     <div className="space-y-1.5 text-[11px] text-ink/70">
-      <p>60-night wear trial · free returns</p>
+      <p>Hygiene product: no returns · damaged in transit? Tell us within 48 hours</p>
       <p>Secure payments by Razorpay</p>
     </div>
   );

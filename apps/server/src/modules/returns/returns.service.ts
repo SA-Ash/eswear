@@ -1,4 +1,5 @@
-import { HttpStatus, Injectable, Logger } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { InjectModel } from "@nestjs/mongoose";
 import { type Model, Types } from "mongoose";
 import { ErrorCode, formatINR, paise, type ReturnRequest, type ReturnView } from "@eswear/shared";
@@ -46,6 +47,7 @@ export class ReturnsService implements ReturnTracking {
     private readonly tx: MongoTx,
     private readonly outbox: OutboxService,
     private readonly queues: QueueService,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   async listForUser(userId: string): Promise<ReturnView[]> {
@@ -62,9 +64,14 @@ export class ReturnsService implements ReturnTracking {
     orderId: string,
     req: ReturnRequest & { refundTo: "original" | "store_credit" },
   ): Promise<ReturnView> {
+    if (!this.cfg.RETURNS_ENABLED) {
+      throw notAllowed(
+        "For hygiene reasons underwear can't be returned. If your order arrived damaged, contact us within 48 hours of delivery.",
+      );
+    }
     const order = await this.orders.getForUser(userId, orderId);
     const existing = await this.returns.find({ orderId: order._id }).lean<ReturnRecord[]>();
-    const returnable = returnableOf(order, existing);
+    const returnable = returnableOf(order, existing, new Date(), this.cfg.RETURNS_ENABLED);
     if (!order.deliveredAt) {
       throw notAllowed("You can return items once the order is delivered");
     }
@@ -73,7 +80,7 @@ export class ReturnsService implements ReturnTracking {
         ErrorCode.RETURN_WINDOW_CLOSED,
         HttpStatus.BAD_REQUEST,
         returnable.until && new Date() > returnable.until
-          ? `The 60-night trial for this order ended on ${returnable.until.toISOString().slice(0, 10)}`
+          ? `The return window for this order ended on ${returnable.until.toISOString().slice(0, 10)}`
           : "Everything in this order has already been returned",
       );
     }

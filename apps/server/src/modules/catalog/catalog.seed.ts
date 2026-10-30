@@ -63,8 +63,8 @@ const ACCORDIONS = [
     body: 'True to size with a close, non-compressive fit. If you\'re between sizes, size up. S 28–30", M 31–33", L 34–36", XL 37–39", XXL 40–42" waist.',
   },
   {
-    title: "Shipping & 60-night trial",
-    body: "Free standard delivery on orders over ₹999, ₹79 otherwise. Wear them for up to 60 nights — if they're not your favorite pair, send them back worn for a full refund.",
+    title: "Shipping & returns",
+    body: "Free delivery on every order across India. For hygiene reasons we can't take back or exchange underwear once it's delivered. If your order arrives damaged, write to us within 48 hours of delivery with photos and we'll replace it.",
   },
 ];
 

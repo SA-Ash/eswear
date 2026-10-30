@@ -186,6 +186,8 @@ export const EnvSchema = z
     COD_ENABLED: bool.default(false),
     /** A faster, paid "express" option next to standard delivery. */
     EXPRESS_DELIVERY_ENABLED: bool.default(false),
+    /** Customer returns (the old 60-night wear trial). Off: underwear is final sale, damage is handled by support. */
+    RETURNS_ENABLED: bool.default(false),
     /** Mandate ceiling: the largest box (6 pairs at the Refill price) plus a margin (decisions.md §4). */
     REFILL_MANDATE_MAX_PAISE: z.coerce.number().int().min(100).default(600_000),
   })

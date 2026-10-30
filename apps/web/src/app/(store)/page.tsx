@@ -6,7 +6,7 @@ import ReviewsSection from "@/components/ReviewsSection";
 import { COLORS, photoFor } from "@/lib/catalog";
 
 const STATS = [
-  { value: "99%", label: "RF attenuation, 600 MHz–6 GHz" },
+  { value: "99%", label: "RF signal blocked, 900 MHz–3.3 GHz (CSIR-NPL)" },
   { value: "100+", label: "Washes, shielding retained" },
   { value: "Modal", label: "Soft against the skin" },
 ];
@@ -46,7 +46,9 @@ export default function Home() {
           </dl>
         </div>
         <ImagePlaceholder
-          label="Hero: model in boxer brief, natural light"
+          label="A phone slipped into a jeans pocket, right against the body"
+          src="/photos/phone-in-pocket.jpg"
+          sizes="(min-width: 1024px) 50vw, 100vw"
           className="min-h-[420px] lg:min-h-[720px]"
         />
       </section>

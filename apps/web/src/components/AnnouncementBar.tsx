@@ -10,7 +10,7 @@ export default function AnnouncementBar() {
 
   return (
     <div className="relative bg-ink px-10 py-2 text-center text-[11px] tracking-wide text-white">
-      {FREE_DELIVERY ? "Free delivery on every order" : "Free shipping on 3-packs"} · 60-night wear trial
+      {FREE_DELIVERY ? "Free delivery on every order" : "Free shipping on 3-packs"} · Lab-tested by CSIR-NPL
       <button
         type="button"
         onClick={dismissAnnouncement}

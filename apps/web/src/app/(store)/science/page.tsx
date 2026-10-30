@@ -246,7 +246,12 @@ export default function SciencePage() {
 
       {/* 04 · Lab results */}
       <section id="lab-results" className="grid scroll-mt-20 border-y border-line lg:grid-cols-2">
-        <ImagePlaceholder label="Lab test setup photo" className="min-h-[360px] lg:min-h-[560px]" />
+        <ImagePlaceholder
+          label="An RF meter reading the signal from a phone in a jeans pocket"
+          src="/photos/rf-meter-pocket.jpg"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="min-h-[360px] lg:min-h-[560px]"
+        />
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:px-12">
           <Eyebrow n="04" label="Lab results" />
           <h2 className="mt-4 font-serif text-[clamp(2.25rem,3.5vw,3rem)] leading-tight">
@@ -317,7 +322,7 @@ export default function SciencePage() {
       <section className="grid lg:grid-cols-2">
         <div className="flex flex-col justify-center bg-surface px-6 py-20 md:px-14">
           <h2 className="font-serif text-[clamp(2.75rem,5vw,4rem)] leading-none">Get shielded.</h2>
-          <p className="mt-5 text-[13px] text-ink/80">Three colours, sizes S to XXL, 60-night wear trial.</p>
+          <p className="mt-5 text-[13px] text-ink/80">Three colours, sizes S to XXL, free delivery.</p>
           <Link
             href="/shop"
             className="mt-8 self-start bg-ink px-8 py-4 text-[13px] text-white hover:bg-ink/85"

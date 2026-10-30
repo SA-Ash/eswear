@@ -1,4 +1,5 @@
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { InjectModel } from "@nestjs/mongoose";
 import { type Model, Types } from "mongoose";
 import {
@@ -56,9 +57,9 @@ export function unitsOf(order: Pick<OrderRecord, "items">) {
   return units;
 }
 
-/** What's still returnable: delivered within 60 nights, minus earlier (non-rejected) returns. */
-export function returnableOf(order: OrderRecord, returns: ReturnRecord[], now = new Date()) {
-  if (!order.deliveredAt || !["delivered", "partially_returned"].includes(order.status))
+/** What's still returnable: delivered within the window, minus earlier (non-rejected) returns. Nothing when returns are off. */
+export function returnableOf(order: OrderRecord, returns: ReturnRecord[], now = new Date(), enabled = true) {
+  if (!enabled || !order.deliveredAt || !["delivered", "partially_returned"].includes(order.status))
     return { until: null, items: [] };
   const until = new Date(order.deliveredAt.getTime() + RETURN_WINDOW_DAYS * DAY_MS);
   if (now > until) return { until, items: [] };
@@ -80,6 +81,7 @@ export class OrderViewsService {
     @InjectModel(ReturnDoc.name) private readonly returns: Model<ReturnDoc>,
     private readonly storage: StorageService,
     private readonly cart: CartService,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   async list(
@@ -104,7 +106,7 @@ export class OrderViewsService {
       .find({ orderId: order._id })
       .sort({ createdAt: -1 })
       .lean<ReturnRecord[]>();
-    const returnable = returnableOf(order, returns);
+    const returnable = returnableOf(order, returns, new Date(), this.cfg.RETURNS_ENABLED);
     return {
       ...toSummary(order),
       items: order.items.map(({ refillFrequencyMonths: _f, ...l }) => l),

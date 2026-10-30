@@ -39,7 +39,7 @@ const COLUMNS = [
     title: "Help",
     links: [
       { label: "Shipping", href: "/contact" },
-      { label: "Returns & exchanges", href: "/contact" },
+      { label: "Damaged order?", href: "/contact" },
       { label: "Size guide", href: "/products/shield-boxer-brief" },
       { label: "Privacy policy", href: "/contact" },
     ],

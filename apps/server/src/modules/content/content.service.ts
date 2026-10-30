@@ -15,7 +15,7 @@ import { StorageService } from "../../infra/storage/storage.types";
 import { CatalogCache } from "../catalog/catalog-cache.service";
 import { CatalogService } from "../catalog/catalog.service";
 import { UsersService } from "../users/users.service";
-import { SEED_FAQS, SEED_LAB_RESULTS, SEED_TIPS } from "./content.seed";
+import { RETIRED_FAQS, SEED_FAQS, SEED_LAB_RESULTS, SEED_TIPS } from "./content.seed";
 import {
   FaqDoc,
   type FaqRecord,
@@ -170,6 +170,8 @@ export class ContentService {
   /** Idempotent: upserts by slug / question / band; creates a placeholder lab report once. */
   async seed(): Promise<{ tips: number; faqs: number; results: number; reports: number }> {
     for (const t of SEED_TIPS) await this.tips.updateOne({ slug: t.slug }, { $set: t }, { upsert: true });
+    // FAQs the storefront no longer offers (the 60-night trial ended with returns).
+    await this.faqs.deleteMany({ question: { $in: RETIRED_FAQS } });
     for (const f of SEED_FAQS)
       await this.faqs.updateOne({ page: f.page, question: f.question }, { $set: f }, { upsert: true });
     // Rows from an older report (other frequencies) are dropped.

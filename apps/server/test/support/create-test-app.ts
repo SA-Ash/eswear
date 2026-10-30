@@ -34,6 +34,7 @@ export async function useTestEnv(
     FREE_DELIVERY: "false",
     COD_ENABLED: "true",
     EXPRESS_DELIVERY_ENABLED: "true",
+    RETURNS_ENABLED: "true",
     ...overrides,
   });
   await applyMigrations(mongoUrl);

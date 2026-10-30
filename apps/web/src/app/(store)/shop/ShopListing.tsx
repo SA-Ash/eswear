@@ -18,11 +18,13 @@ import {
   type Size,
 } from "@/lib/catalog";
 
-const PACKS: { id: Pack; label: string }[] = [
-  { id: "single", label: "Single" },
-  { id: "3-pack", label: "3-pack · save 10%" },
+const PACKS: { id: Pack; label: string; detail: string; badge?: string }[] = [
+  { id: "single", label: "Single", detail: "1 pair" },
+  { id: "3-pack", label: "3-pack", detail: "3 pairs · extra 10% off", badge: "Best value" },
   // Refill Plan: switched off for now (lib/features.ts).
-  ...(REFILL_ENABLED ? [{ id: "refill" as const, label: "Refill Plan · save 15%" }] : []),
+  ...(REFILL_ENABLED
+    ? [{ id: "refill" as const, label: "Refill Plan", detail: "Fresh pairs on a schedule · 15% off" }]
+    : []),
 ];
 
 const SORTS = [
@@ -115,6 +117,31 @@ export default function ShopListing() {
         </label>
       </div>
 
+      {/* Pack: up front and big, so the 3-pack saving is hard to miss. */}
+      <div role="group" aria-label="Pack" className={`mt-6 grid gap-3 ${PACKS.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"} md:max-w-2xl`}>
+        {PACKS.map((p) => {
+          const active = pack === p.id;
+          return (
+            <button
+              key={p.id}
+              aria-pressed={active}
+              onClick={() => update("pack", p.id === "single" ? null : p.id)}
+              className={`relative border-2 px-4 py-4 text-left transition-colors ${
+                active ? "border-ink bg-ink text-white" : "border-line bg-bg hover:border-ink"
+              }`}
+            >
+              {p.badge && (
+                <span className="absolute -top-2.5 right-3 bg-accent px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-white">
+                  {p.badge}
+                </span>
+              )}
+              <span className="block font-serif text-2xl leading-none">{p.label}</span>
+              <span className={`mt-2 block text-xs ${active ? "text-white/80" : "text-muted"}`}>{p.detail}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="mt-6 grid gap-10 md:grid-cols-[200px_1fr] lg:gap-8">
         <aside className="space-y-8 border-t border-ink/70 pt-4">
           {/* Only one length is on sale now: no inseam filter until there are more. */}
@@ -171,22 +198,6 @@ export default function ShopListing() {
                   }`}
                 >
                   {s}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="eyebrow !text-muted">Pack</p>
-            <div className="mt-3 flex flex-col items-start gap-2 text-xs">
-              {PACKS.map((p) => (
-                <button
-                  key={p.id}
-                  aria-pressed={pack === p.id}
-                  onClick={() => update("pack", p.id === "single" ? null : p.id)}
-                  className={pack === p.id ? "font-medium text-ink" : "text-muted hover:text-ink"}
-                >
-                  {p.label}
                 </button>
               ))}
             </div>

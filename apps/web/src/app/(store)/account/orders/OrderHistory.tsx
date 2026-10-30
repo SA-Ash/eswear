@@ -293,7 +293,7 @@ function OrderDetails({ orderId, onChanged }: { orderId: string; onChanged: () =
               </button>
             )}
           </div>
-          {order.returnableUntil && <p className="text-[11px]">60-night trial until {orderDate(order.returnableUntil)}</p>}
+          {order.returnableUntil && <p className="text-[11px]">Returns open until {orderDate(order.returnableUntil)}</p>}
         </div>
       </div>
 
@@ -427,7 +427,7 @@ function ReturnForm({ order, onCancel, onDone }: { order: OrderDetail; onCancel:
           SWEAR store credit{cashOnly ? " (cash on delivery orders)" : ""}
         </label>
       </fieldset>
-      <p className="text-muted">A courier collects them from {order.shippingAddress.city}. Worn is fine: that&apos;s the trial.</p>
+      <p className="text-muted">A courier collects them from {order.shippingAddress.city}.</p>
       {error && <p className="text-accent">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => void submit()} disabled={busy} className="bg-ink px-5 py-3 text-white hover:bg-ink/85 disabled:bg-ink/70">

@@ -111,12 +111,12 @@ export const orderOutForDelivery = simple<OrderMessageData>({
 export const orderDelivered = simple<OrderMessageData>({
   key: "order.delivered",
   subject: (d) => `Order ${d.orderNumber} delivered`,
-  heading: () => "Delivered. Your 60 nights start now",
+  heading: () => "Delivered",
   line: (d) =>
-    `SWEAR order ${d.orderNumber} was delivered. Wear them for 60 nights; not your favourite? Return them from your account.`,
+    `SWEAR order ${d.orderNumber} was delivered. Anything damaged? Tell us within 48 hours.`,
   body: (d) =>
     `<p style="margin:0 0 12px">Order <b>${escapeHtml(d.orderNumber)}</b> was delivered.</p>
-<p style="margin:0;color:#6e6d68">Your 60-night wear trial starts today. If they're not your favourite pair, send them back worn from your account.</p>`,
+<p style="margin:0;color:#6e6d68">If anything arrived damaged, reply to this email within 48 hours with photos and we'll replace it.</p>`,
   cta: "View order",
   whatsapp: "order_delivered",
   vars: (d) => ({ order: d.orderNumber }),

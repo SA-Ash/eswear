@@ -126,9 +126,9 @@ export const SEED_FAQS: FaqDoc[] = [
   {
     page: "general",
     order: 2,
-    question: "What is the 60-night trial?",
+    question: "Can I return or exchange a pair?",
     answer:
-      "Wear them for up to 60 nights. If they're not your favourite pair, request a return from your orders and we'll pick them up and refund you, worn and all.",
+      "For hygiene reasons we can't take back or exchange underwear once it's delivered. If your order arrives damaged, write to us within 48 hours of delivery with photos and we'll replace it.",
   },
   {
     page: "general",
@@ -138,6 +138,9 @@ export const SEED_FAQS: FaqDoc[] = [
       "Fresh pairs arrive every 2, 3, 4 or 6 months at an extra 15% off. Change sizes or colours, skip, delay or pause any time before a box locks, 3 days before it ships.",
   },
 ];
+
+/** Questions removed from the storefront; re-seeding deletes them. */
+export const RETIRED_FAQS = ["What is the 60-night trial?"];
 
 export const SEED_LAB_RESULTS: LabResultDoc[] = [
   {

@@ -17,13 +17,13 @@ const PILLARS = [
     n: "02",
     label: "The standard",
     title: "Tested, not claimed",
-    body: "Every fabric batch is lab-tested for shielding before it is cut, and again after 100 washes.",
+    body: "The fabric's shielding is measured by CSIR-National Physical Laboratory, New Delhi. The report is public.",
   },
   {
     n: "03",
     label: "The promise",
-    title: "60 nights to decide",
-    body: "Wear them for two months. If they're not your favourite pair, send them back worn.",
+    title: "New, sealed, yours",
+    body: "Every pair ships new and sealed. Arrived damaged? Tell us within 48 hours and we'll replace it.",
   },
 ];
 
