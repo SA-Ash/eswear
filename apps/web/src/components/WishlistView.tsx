@@ -127,7 +127,7 @@ export default function WishlistView({ embedded = false }: { embedded?: boolean 
                 key={key}
                 className="grid grid-cols-[88px_1fr] items-center gap-x-5 gap-y-4 border-b border-line py-7 sm:grid-cols-[110px_1fr_auto_160px] sm:gap-x-8"
               >
-                <Link href={`/products/${w.slug}?color=${w.color}&size=${w.size}`}>
+                <Link href={`/shop/${w.slug}?color=${w.color}&size=${w.size}`}>
                   <ImagePlaceholder
                     label={color.name}
                     src={photoFor(w.color)}
@@ -137,7 +137,7 @@ export default function WishlistView({ embedded = false }: { embedded?: boolean 
                 </Link>
                 <div className="text-xs">
                   <Link
-                    href={`/products/${w.slug}?color=${w.color}&size=${w.size}`}
+                    href={`/shop/${w.slug}?color=${w.color}&size=${w.size}`}
                     className="font-serif text-xl hover:underline"
                   >
                     {style.name}

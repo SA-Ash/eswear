@@ -32,7 +32,7 @@ export class StockAlertsJobs {
     const v = (await this.catalog.getVariants([sku])).get(sku);
     if (!v) return;
     const base = this.cfg.WEB_URL.replace(/\/$/, "");
-    const url = `${base}/products/${v.slug}?color=${v.color}&size=${encodeURIComponent(v.size)}`;
+    const url = `${base}/shop/${v.slug}?color=${v.color}&size=${encodeURIComponent(v.size)}`;
     let sent = 0;
     for (const userId of watchers) {
       const user = await this.users.findById(userId);

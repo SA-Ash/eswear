@@ -5,7 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import type { GalleryImage } from "@/lib/catalog";
 
-const SLOTS = ["col-span-2 aspect-[16/15]", "aspect-[4/5]", "aspect-[4/5]"];
+// Close to the 3:4 product photos, so they are barely cropped.
+const SLOTS = ["col-span-2 aspect-[4/5]", "aspect-[4/5]", "aspect-[4/5]"];
 
 export default function ProductGallery({ images }: { images: GalleryImage[] }) {
   const [open, setOpen] = useState<number | null>(null);

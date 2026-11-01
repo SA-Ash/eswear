@@ -11,17 +11,17 @@ export function generateStaticParams() {
 
 export async function generateMetadata({
   params,
-}: PageProps<"/products/[slug]">): Promise<Metadata> {
+}: PageProps<"/shop/[slug]">): Promise<Metadata> {
   const style = getStyle((await params).slug);
   return { title: style ? `${style.name} | Eswear` : "Not found | Eswear" };
 }
 
-export default async function ProductPage({ params }: PageProps<"/products/[slug]">) {
+export default async function ProductPage({ params }: PageProps<"/shop/[slug]">) {
   const { slug } = await params;
   const style = getStyle(slug);
   if (!style) notFound();
   // Styles that aren't on sale right now (old links, past orders) go to the one that is.
-  if (!isLiveStyle(slug)) redirect(`/products/${STYLES[0]!.slug}`);
+  if (!isLiveStyle(slug)) redirect(`/shop/${STYLES[0]!.slug}`);
 
   return (
     <div className="mx-auto grid max-w-[1440px] gap-10 px-6 pb-24 pt-6 md:px-14 lg:grid-cols-[1.15fr_1fr] lg:gap-12">

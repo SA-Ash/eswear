@@ -2,7 +2,7 @@
 
 import { REFILL_ENABLED } from "@/lib/features";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   COLORS,
@@ -48,9 +48,11 @@ const ACCORDION = [
 
 export default function ProductDetail({ style }: { style: Style }) {
   const params = useSearchParams();
-  const [colorId, setColorId] = useState<ColorId>(
-    () => COLORS.find((c) => c.id === params.get("color"))?.id ?? "black",
-  );
+  const router = useRouter();
+  const pathname = usePathname();
+  // The URL is the source of truth for the colour, so the link, the photo and
+  // the swatch always agree (shop cards, back/forward, shared links).
+  const colorId: ColorId = COLORS.find((c) => c.id === params.get("color"))?.id ?? "black";
   const [size, setSize] = useState<Size>(
     () => SIZES.find((s) => s === params.get("size")) ?? "M",
   );
@@ -75,7 +77,9 @@ export default function ProductDetail({ style }: { style: Style }) {
   );
 
   function selectColor(id: ColorId) {
-    setColorId(id);
+    const next = new URLSearchParams(params);
+    next.set("color", id);
+    router.replace(`${pathname}?${next}`, { scroll: false });
     // Keep the chosen size only if it's available in the new color
     if (getStock(id, size).status === "out") setSize("M");
     setAdded(false);
@@ -167,7 +171,7 @@ export default function ProductDetail({ style }: { style: Style }) {
             return (
               <Link
                 key={i}
-                href={`/products/${target.slug}?color=${colorId}&size=${size}${
+                href={`/shop/${target.slug}?color=${colorId}&size=${size}${
                   plan === "refill" ? "&plan=refill" : ""
                 }`}
                 replace

@@ -268,7 +268,7 @@ describe("T08 catalog & inventory", () => {
       expect(await state()).toBe("in_stock"); // now cached
       await tx().run((s) => inventory().adjust(s, sku, -95, "count")); // 100 → 5 (low)
       await waitFor(async () => (await state()) === "low");
-      await waitFor(() => received.some((r) => r.paths.includes("/products/shield-boxer-brief")));
+      await waitFor(() => received.some((r) => r.paths.includes("/shop/shield-boxer-brief")));
       expect(received[0]!.secret).toBe("test-revalidate-secret-123");
     });
   });

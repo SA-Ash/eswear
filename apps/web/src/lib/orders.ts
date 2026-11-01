@@ -20,7 +20,7 @@ export function orderItems(order: OrderDetail): CartItem[] {
       planOff: rupees(l.planOff / l.qty),
       discount: l.purchaseType === "refill" ? "refill" : l.purchaseType === "pack3" ? "3-pack" : undefined,
       variant: first && l.slug !== "wash-bag" ? { slug: l.slug, color: first.color as ColorId, size: first.size as Size } : undefined,
-      href: l.slug !== "wash-bag" && first ? `/products/${l.slug}?color=${first.color}` : undefined,
+      href: l.slug !== "wash-bag" && first ? `/shop/${l.slug}?color=${first.color}` : undefined,
       purchaseType: l.purchaseType,
       picks: l.picks.map((p) => p.sku),
     };

@@ -2,18 +2,18 @@ import Image from "next/image";
 import { REFILL_ENABLED } from "@/lib/features";
 import Logo from "../Logo";
 
-// Full-page auth layout: product photo on the left (desktop), form on the right.
+// Full-page auth layout: everyday-carry photo on the left (desktop), form on the right.
 export default function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-screen bg-bg lg:grid-cols-[1.1fr_1fr]">
       <div className="relative hidden lg:block">
         <Image
-          src="/products/black.jpg"
-          alt="Black Shielded Boxer Brief"
+          src="/photos/metro-commuter.jpg"
+          alt="A commuter on the metro, hand at his trouser pocket"
           fill
           preload
           sizes="55vw"
-          className="object-cover"
+          className="object-cover object-top"
         />
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/55 to-transparent" />
         <div className="absolute left-8 top-8 bg-white/90 px-3 py-2 backdrop-blur">
@@ -22,7 +22,9 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="absolute bottom-10 left-8 right-8 text-white">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">SWEAR members</p>
           <p className="mt-3 max-w-md font-serif text-[clamp(2rem,3vw,2.75rem)] leading-[1.05]">
-            {REFILL_ENABLED ? "Track your Refill Plan, save your fit, check out faster." : "Track your orders, save your fit, check out faster."}
+            {REFILL_ENABLED
+              ? "Track your Refill Plan, save your fit, check out faster."
+              : "Track your orders, save your fit, check out faster."}
           </p>
         </div>
       </div>

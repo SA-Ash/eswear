@@ -41,7 +41,8 @@ export const FIT_LABEL: Record<ReviewFit, string> = {
 };
 
 /** Uploads the photos (presign → PUT) and returns their keys for `photoKeys`. */
-export const uploadReviewPhotos = (files: File[]) => Promise.all(files.map((f) => uploadFile("review_photo", f)));
+export const uploadReviewPhotos = (files: File[]) =>
+  Promise.all(files.map((f) => uploadFile("review_photo", f)));
 
 /* ---------- Hooks ---------- */
 
@@ -83,15 +84,20 @@ function useLoad<T>(key: string | null, load: () => Promise<T>): { value: T | un
     // `load` is recreated every render; `key` captures what it fetches.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, v]);
-  return state && state.key === key ? { value: state.value, error: state.error } : { value: undefined, error: false };
+  return state && state.key === key
+    ? { value: state.value, error: state.error }
+    : { value: undefined, error: false };
 }
 
 export function useReviewSummary(product?: string) {
   return useLoad(`summary:${product ?? ""}`, () => reviewsApi.summary(product)).value;
 }
 
+/** Undefined while loading. A failed load counts as "no reviews", so the section
+ *  offers "Write a review" instead of showing placeholder cards forever. */
 export function useTopReviews() {
-  return useLoad("top", reviewsApi.top).value;
+  const { value, error } = useLoad("top", reviewsApi.top);
+  return value ?? (error ? [] : undefined);
 }
 
 export function useReviewPage(q: ReviewQuery) {

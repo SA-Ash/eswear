@@ -237,7 +237,7 @@ function OrderDetails({ orderId, onChanged }: { orderId: string; onChanged: () =
               <span>
                 {l.qty} ×{" "}
                 {l.slug !== "wash-bag" ? (
-                  <Link href={`/products/${l.slug}?color=${l.picks[0]?.color ?? ""}`} className="hover:underline">
+                  <Link href={`/shop/${l.slug}?color=${l.picks[0]?.color ?? ""}`} className="hover:underline">
                     {l.title}
                   </Link>
                 ) : (

@@ -159,7 +159,7 @@ export class ContentService {
           name: p.name,
           inseam: p.inseam ?? null,
           colors: p.colors.map((c) => c.id),
-          href: `/products/${p.slug}${color ? `?color=${color.id}` : ""}`,
+          href: `/shop/${p.slug}${color ? `?color=${color.id}` : ""}`,
         };
       }),
       tips: tips.map((t) => ({ slug: t.slug, title: t.title, summary: t.summary })),

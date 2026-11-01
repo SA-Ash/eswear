@@ -14,8 +14,9 @@ const STATS = [
 export default function Home() {
   return (
     <>
-      {/* Hero */}
-      <section className="grid border-b border-line lg:grid-cols-2">
+      {/* Hero. The photo column is narrower (60/40) so the tall photo keeps
+          close to its own shape instead of being cropped to a square. */}
+      <section className="grid border-b border-line lg:grid-cols-[1.5fr_1fr]">
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:py-24">
           <p className="eyebrow">RF-shielding boxer briefs</p>
           <h1 className="mt-6 max-w-[560px] font-serif text-[clamp(3rem,6.2vw,5.75rem)] leading-[0.95] tracking-[-0.01em]">
@@ -48,8 +49,8 @@ export default function Home() {
         <ImagePlaceholder
           label="A phone slipped into a jeans pocket, right against the body"
           src="/photos/phone-in-pocket.jpg"
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          className="min-h-[420px] lg:min-h-[720px]"
+          sizes="(min-width: 1024px) 40vw, 100vw"
+          className="min-h-[520px] lg:min-h-[720px]"
         />
       </section>
 
@@ -66,7 +67,7 @@ export default function Home() {
             <LiveProductCard
               key={c.id}
               slug="shield-boxer-brief"
-              href={`/products/shield-boxer-brief?color=${c.id}`}
+              href={`/shop/shield-boxer-brief?color=${c.id}`}
               name="Shielded Boxer Brief"
               meta={`${c.name} · 5"`}
               imageLabel={`${c.name} flat-lay`}
@@ -81,8 +82,10 @@ export default function Home() {
       {/* The Science */}
       <section id="science" className="grid scroll-mt-20 border-y border-line lg:grid-cols-2">
         <ImagePlaceholder
-          label="Macro: knitted stainless steel mesh"
-          className="min-h-[360px] lg:min-h-[640px]"
+          label="Close-up of the knitted stainless steel shielding fabric"
+          src="/photos/steel-mesh-fabric.jpg"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="aspect-[4/3]"
         />
         <div className="flex flex-col justify-center px-6 py-16 md:px-14 lg:px-20">
           <p className="eyebrow">The Science</p>

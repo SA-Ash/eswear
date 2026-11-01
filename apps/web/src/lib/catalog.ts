@@ -167,7 +167,7 @@ export function galleryFor(color: ColorId): GalleryImage[] {
   return [
     { label: "Front, on model", src: COLOR_PHOTOS[color] },
     { label: "In the box", src: "/products/packaging.jpg" },
-    { label: "Shielded panel detail" },
+    { label: "Shielded panel detail", src: "/photos/shielded-panel.jpg" },
   ];
 }
 
@@ -207,7 +207,7 @@ export function cartLineFor(
   const unitPrice = packPrice(pack, pairs);
   const base = {
     detail: `${getColor(color)!.name} · ${style.inseam}" · ${size}`,
-    href: `/products/${slug}?color=${color}`,
+    href: `/shop/${slug}?color=${color}`,
     mrp,
     saleOff: mrp - sale,
     planOff: sale - unitPrice,

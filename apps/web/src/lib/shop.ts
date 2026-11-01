@@ -89,7 +89,7 @@ function toCartItem(line: QuoteLine, meta: { serverId?: string; refillFrequencyM
     title: line.title,
     detail: isBag ? WASH_BAG.detail : line.detail,
     note: line.purchaseType === "refill" ? `Refill Plan · every ${frequency} months` : undefined,
-    href: isBag ? undefined : `/products/${line.slug}?color=${first.color}`,
+    href: isBag ? undefined : `/shop/${line.slug}?color=${first.color}`,
     unitPrice: rupees(line.unit.price),
     mrp: rupees(line.unit.mrp),
     saleOff: rupees(line.unit.saleOff),

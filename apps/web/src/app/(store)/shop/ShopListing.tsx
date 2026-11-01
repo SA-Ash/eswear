@@ -19,11 +19,11 @@ import {
 } from "@/lib/catalog";
 
 const PACKS: { id: Pack; label: string; detail: string; badge?: string }[] = [
-  { id: "single", label: "Single", detail: "1 pair" },
-  { id: "3-pack", label: "3-pack", detail: "3 pairs · extra 10% off", badge: "Best value" },
+  { id: "single", label: "Single", detail: "1 piece" },
+  { id: "3-pack", label: "3-pack", detail: "3 pieces · extra 10% off", badge: "Best value" },
   // Refill Plan: switched off for now (lib/features.ts).
   ...(REFILL_ENABLED
-    ? [{ id: "refill" as const, label: "Refill Plan", detail: "Fresh pairs on a schedule · 15% off" }]
+    ? [{ id: "refill" as const, label: "Refill Plan", detail: "Fresh pieces on a schedule · 15% off" }]
     : []),
 ];
 
@@ -98,8 +98,8 @@ export default function ShopListing() {
           {query
             ? `${products.length} ${products.length === 1 ? "result" : "results"} for “${params.get("q")}”`
             : INSEAMS.length > 1
-              ? "Three inseams, four colors. Every pair is shielded."
-              : `${COLORS.length} colours, sizes ${SIZES[0]} to ${SIZES[SIZES.length - 1]}. Every pair is shielded.`}
+              ? "Three inseams, four colors. Every piece is shielded."
+              : `${COLORS.length} colours, sizes ${SIZES[0]} to ${SIZES[SIZES.length - 1]}. Every piece is shielded.`}
         </p>
         <label className="flex items-center gap-1 text-muted">
           Sort:
@@ -118,7 +118,11 @@ export default function ShopListing() {
       </div>
 
       {/* Pack: up front and big, so the 3-pack saving is hard to miss. */}
-      <div role="group" aria-label="Pack" className={`mt-6 grid gap-3 ${PACKS.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"} md:max-w-2xl`}>
+      <div
+        role="group"
+        aria-label="Pack"
+        className={`mt-6 grid gap-3 ${PACKS.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"} md:max-w-2xl`}
+      >
         {PACKS.map((p) => {
           const active = pack === p.id;
           return (
@@ -136,7 +140,9 @@ export default function ShopListing() {
                 </span>
               )}
               <span className="block font-serif text-2xl leading-none">{p.label}</span>
-              <span className={`mt-2 block text-xs ${active ? "text-white/80" : "text-muted"}`}>{p.detail}</span>
+              <span className={`mt-2 block text-xs ${active ? "text-white/80" : "text-muted"}`}>
+                {p.detail}
+              </span>
             </button>
           );
         })}
@@ -226,7 +232,7 @@ export default function ShopListing() {
                 return (
                   <ProductCard
                     key={`${style.slug}-${color.id}`}
-                    href={`/products/${style.slug}?${q}`}
+                    href={`/shop/${style.slug}?${q}`}
                     name={style.name}
                     meta={`${color.name} · ${style.inseam}" inseam`}
                     price={label.price}

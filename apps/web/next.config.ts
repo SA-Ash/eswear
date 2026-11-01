@@ -62,6 +62,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // Product pages moved under /shop (old links, emails, search results). The
+  // slug pattern has no dot, so the photos in /public/products still load.
+  async redirects() {
+    return [{ source: "/products/:slug([a-z0-9-]+)", destination: "/shop/:slug", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -27,6 +27,19 @@ const PILLARS = [
   },
 ];
 
+// Numbered like the diagram (photos/three-layers-diagram.jpg), top to bottom.
+const LAYERS = [
+  { name: "Outer · Modal", body: "The soft side you see and feel: 90% modal, 10% elastane." },
+  {
+    name: "Core · Stainless steel mesh",
+    body: "Fine steel fibres knitted into a flexible mesh that reflects radio-frequency energy away from the body.",
+  },
+  {
+    name: "Inner · Modal lining",
+    body: "Keeps the steel off your skin. Soft and breathable against the body.",
+  },
+];
+
 const FOUNDER_BIO = [
   "Mohan Nune, Founder and Promoter of eShieldz Healthcare Technologies Pvt. Ltd., is an Electronics and Communications Engineer with over 20 years of professional experience in technology, engineering, product development, and business operations. His career includes leadership and technical roles with globally recognized multinational corporations, including Oracle Corporation and Seagate Technology, where he gained extensive experience in managing large-scale technology solutions and working with international teams.",
   "Mohan spent approximately 8 years in the United States, building expertise in advanced technologies, innovation management, and global business practices. Motivated by a desire to create impactful products and contribute to India's innovation ecosystem, he made the strategic decision to leave a successful career in the USA and return to India to establish eShieldz Healthcare.",
@@ -43,7 +56,13 @@ const TIMELINE = [
   { year: "2023", title: "The idea", body: "First shielding fabric samples sourced and tested." },
   { year: "2024", title: "The fabric", body: "Three-layer panel with a stainless steel core finalised." },
   // Refill Plan is switched off for now (lib/features.ts).
-  { year: "2025", title: "The launch", body: REFILL_ENABLED ? "Shielded Boxer Brief and the Refill Plan go live." : "The Shielded Boxer Brief goes live." },
+  {
+    year: "2025",
+    title: "The launch",
+    body: REFILL_ENABLED
+      ? "Shielded Boxer Brief and the Refill Plan go live."
+      : "The Shielded Boxer Brief goes live.",
+  },
   { year: "2026", title: "Today", body: "Growing from Hyderabad under eShieldz Healthcare Technologies." },
 ];
 
@@ -65,15 +84,43 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="relative mt-14 aspect-[16/9] overflow-hidden bg-surface lg:aspect-[21/10]">
-          <Image
-            src="/products/black.jpg"
-            alt="Close-up of the black Shielded Boxer Brief"
-            fill
-            preload
-            sizes="(min-width: 1440px) 1330px, 100vw"
-            className="object-cover object-[50%_58%]"
-          />
+        {/* The three layers of the shielded panel, numbered like the diagram. */}
+        <div className="mt-14 grid overflow-hidden bg-[#101820] text-white md:grid-cols-2">
+          {/* Same 3:4 shape as the photo, so nothing is cropped off; the padding keeps
+              the white layer numbers on the dark panel, away from the page edge. */}
+          <div className="p-6 md:p-10">
+            <div className="relative aspect-[3/4]">
+              <Image
+                src="/photos/three-layers-diagram.jpg"
+                alt="The three layers of the shielded panel: modal outer, stainless steel mesh, modal lining"
+                fill
+                preload
+                sizes="(min-width: 768px) 50vw, 100vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
+          <div className="flex flex-col justify-center px-6 pb-12 md:px-12 md:py-12 lg:px-16">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/60">
+              Inside the panel
+            </p>
+            <h2 className="mt-4 font-serif text-[clamp(2rem,3.2vw,3rem)] leading-[1.05]">
+              Three layers, one job.
+            </h2>
+            <ol className="mt-10 space-y-7">
+              {LAYERS.map((l, i) => (
+                <li key={l.name} className="flex gap-5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white font-mono text-sm text-[#101820]">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p className="font-serif text-xl">{l.name}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-white/70">{l.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
 
         <div className="mt-16 grid gap-10 md:grid-cols-3 md:gap-4">
@@ -95,7 +142,9 @@ export default function AboutPage() {
         <div className="bg-surface/60 px-6 py-16 md:px-14 lg:px-12">
           <p className="eyebrow">The founder</p>
           <h2 className="mt-4 font-serif text-[clamp(2.5rem,4vw,3.5rem)] leading-none">Mohan Nune</h2>
-          <p className="mt-3 text-xs text-muted">Founder and Promoter, eShieldz Healthcare Technologies Pvt. Ltd.</p>
+          <p className="mt-3 text-xs text-muted">
+            Founder and Promoter, eShieldz Healthcare Technologies Pvt. Ltd.
+          </p>
           <div className="mt-6 max-w-[620px] space-y-4 text-[13px] leading-relaxed text-ink/80">
             {FOUNDER_BIO.map((para) => (
               <p key={para.slice(0, 24)}>{para}</p>
@@ -115,9 +164,9 @@ export default function AboutPage() {
           </dl>
 
           <blockquote className="mt-8 max-w-[620px] border-l-2 border-accent pl-4 text-[13px] leading-relaxed">
-            Under his leadership, eShieldz Healthcare is positioning itself as a pioneering company in preventive
-            healthcare, wellness technology, and RF radiation protection, with the ambition of becoming a trusted
-            global brand delivering long-term value to consumers, partners, and investors.
+            Under his leadership, eShieldz Healthcare is positioning itself as a pioneering company in
+            preventive healthcare, wellness technology, and RF radiation protection, with the ambition of
+            becoming a trusted global brand delivering long-term value to consumers, partners, and investors.
           </blockquote>
         </div>
       </section>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
+import { COLORS, photoFor } from "@/lib/catalog";
 import ShieldLayers from "./ShieldLayers";
 import { LAB_REPORT_URL, LabReportButton, LabResultsTable, ScienceFaqs } from "./ScienceLive";
 
@@ -330,14 +330,18 @@ export default function SciencePage() {
             Shop boxer briefs
           </Link>
         </div>
-        <div className="relative min-h-[360px] lg:min-h-[520px]">
-          <Image
-            src="/products/black.jpg"
-            alt="Black Shielded Boxer Brief"
-            fill
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            className="object-cover"
-          />
+        {/* The three colours, each in its own 3:4 photo (nothing cropped). */}
+        <div className="grid grid-cols-3 self-center">
+          {COLORS.map((c) => (
+            <Link key={c.id} href={`/shop/shield-boxer-brief?color=${c.id}`} className="group block">
+              <ImagePlaceholder
+                label={`${c.name} Shielded Boxer Brief`}
+                src={photoFor(c.id)}
+                sizes="(min-width: 1024px) 17vw, 33vw"
+                className="aspect-[3/4] transition-opacity group-hover:opacity-90"
+              />
+            </Link>
+          ))}
         </div>
       </section>
     </>

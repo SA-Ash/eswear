@@ -44,11 +44,11 @@ export default function SharedWishlist() {
       <ul>
         {list.items.map((w) => (
           <li key={w.sku} className="grid grid-cols-[88px_1fr_auto] items-center gap-5 border-b border-line py-7 sm:grid-cols-[110px_1fr_auto]">
-            <Link href={`/products/${w.slug}?color=${w.color}&size=${w.size}`}>
+            <Link href={`/shop/${w.slug}?color=${w.color}&size=${w.size}`}>
               <ImagePlaceholder label={w.colorName} src={photoFor(w.color as ColorId)} sizes="110px" className="aspect-[4/5] w-full" />
             </Link>
             <div className="text-xs">
-              <Link href={`/products/${w.slug}?color=${w.color}&size=${w.size}`} className="font-serif text-xl hover:underline">
+              <Link href={`/shop/${w.slug}?color=${w.color}&size=${w.size}`} className="font-serif text-xl hover:underline">
                 {w.name}
               </Link>
               <p className="mt-1.5 text-muted">

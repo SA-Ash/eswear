@@ -7,7 +7,7 @@ export interface RevalidateJob {
 }
 
 /** Paths that show catalog data (prices, stock, sale banner). */
-export const catalogPaths = (slugs: string[] = []) => ["/", "/shop", ...slugs.map((s) => `/products/${s}`)];
+export const catalogPaths = (slugs: string[] = []) => ["/", "/shop", ...slugs.map((s) => `/shop/${s}`)];
 
 /**
  * Asks the Next.js app to rebuild cached pages (queue `next.revalidate`, so a
