@@ -55,10 +55,16 @@ export default function WriteReviewModal({
     setPhotoError(null);
     const room = MAX_PHOTOS - photos.length;
     const all = Array.from(files);
-    const ok = all.filter((f) => (PHOTO_RULE.contentTypes as readonly string[]).includes(f.type) && f.size <= PHOTO_RULE.maxBytes);
-    if (ok.length < all.length) setPhotoError(`Use JPEG, PNG or WebP images up to ${PHOTO_RULE.maxBytes / (1024 * 1024)} MB.`);
+    const ok = all.filter(
+      (f) => (PHOTO_RULE.contentTypes as readonly string[]).includes(f.type) && f.size <= PHOTO_RULE.maxBytes,
+    );
+    if (ok.length < all.length)
+      setPhotoError(`Use JPEG, PNG or WebP images up to ${PHOTO_RULE.maxBytes / (1024 * 1024)} MB.`);
     else if (all.length > room) setPhotoError(`Up to ${MAX_PHOTOS} photos.`);
-    setPhotos((cur) => [...cur, ...ok.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    setPhotos((cur) => [
+      ...cur,
+      ...ok.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file) })),
+    ]);
   }
 
   function removePhoto(i: number) {
@@ -132,160 +138,213 @@ export default function WriteReviewModal({
     >
       {!signedIn ? (
         <div className="space-y-4 text-xs">
-          <p className="leading-relaxed text-ink/80">Log in to write a review. It shows your first name and initial, and a verified badge if you bought the pair.</p>
-          <button type="button" onClick={() => router.push(loginHref())} className="block w-full bg-ink py-3.5 text-center text-[13px] text-white hover:bg-ink/85">
+          <p className="leading-relaxed text-ink/80">
+            Log in to write a review. It shows your first name and initial, and a verified badge if you bought
+            the pair.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push(loginHref())}
+            className="block w-full bg-ink py-3.5 text-center text-[13px] text-white hover:bg-ink/85"
+          >
             Log in to write a review
           </button>
         </div>
       ) : (
-      <form onSubmit={submit} noValidate className="space-y-5 text-xs">
-        <div>
-          <p className="text-ink/80">Your rating</p>
-          <div className="mt-1.5 flex items-center gap-3">
-            <div className="flex" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Rating">
-              {[1, 2, 3, 4, 5].map((i) => (
+        <form onSubmit={submit} noValidate className="space-y-5 text-xs">
+          <div>
+            <p className="text-ink/80">Your rating</p>
+            <div className="mt-1.5 flex items-center gap-3">
+              <div className="flex" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Rating">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === i}
+                    aria-label={`${i} star${i > 1 ? "s" : ""}`}
+                    onMouseEnter={() => setHover(i)}
+                    onClick={() => setRating(i)}
+                    className="p-0.5 text-ink"
+                  >
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill={i <= (hover || rating) ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8L12 2.8z" />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+              <span className="text-muted">{RATING_LABELS[hover || rating]}</span>
+            </div>
+            {show("rating") && <span className="mt-1 block text-accent">{show("rating")}</span>}
+          </div>
+
+          <label className="block text-ink/80">
+            Title
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={80}
+              placeholder="e.g. Forgot I was wearing them"
+              className={`${inputClass} ${border("title")}`}
+            />
+            {show("title") && <span className="mt-1 block text-accent">{show("title")}</span>}
+          </label>
+
+          <label className="block text-ink/80">
+            Review
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={4}
+              maxLength={1000}
+              placeholder="Fit, comfort, how they hold up in the wash…"
+              className={`${inputClass} resize-y ${border("body")}`}
+            />
+            {show("body") && <span className="mt-1 block text-accent">{show("body")}</span>}
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="text-ink/80">
+              Shown as
+              <p className="mt-1.5 border border-line bg-white/30 px-3 py-2.5 text-[13px] text-ink">
+                {shownName || "Your name"}
+              </p>
+            </div>
+            <label className="block text-ink/80">
+              City <span className="text-muted">(optional)</span>
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Hyderabad"
+                className={`${inputClass} border-line focus:border-ink`}
+              />
+            </label>
+          </div>
+
+          <div>
+            <p className="text-ink/80">What you bought</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {STYLES.map((s) => (
                 <button
-                  key={i}
+                  key={s.slug}
                   type="button"
-                  role="radio"
-                  aria-checked={rating === i}
-                  aria-label={`${i} star${i > 1 ? "s" : ""}`}
-                  onMouseEnter={() => setHover(i)}
-                  onClick={() => setRating(i)}
-                  className="p-0.5 text-ink"
+                  aria-pressed={slug === s.slug}
+                  onClick={() => setSlug(s.slug)}
+                  className={chip(slug === s.slug)}
                 >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill={i <= (hover || rating) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8L12 2.8z" />
-                  </svg>
+                  {s.inseam}&quot; {s.name.replace("Shielded ", "")}
                 </button>
               ))}
             </div>
-            <span className="text-muted">{RATING_LABELS[hover || rating]}</span>
-          </div>
-          {show("rating") && <span className="mt-1 block text-accent">{show("rating")}</span>}
-        </div>
-
-        <label className="block text-ink/80">
-          Title
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="e.g. Forgot I was wearing them" className={`${inputClass} ${border("title")}`} />
-          {show("title") && <span className="mt-1 block text-accent">{show("title")}</span>}
-        </label>
-
-        <label className="block text-ink/80">
-          Review
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={4}
-            maxLength={1000}
-            placeholder="Fit, comfort, how they hold up in the wash…"
-            className={`${inputClass} resize-y ${border("body")}`}
-          />
-          {show("body") && <span className="mt-1 block text-accent">{show("body")}</span>}
-        </label>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="text-ink/80">
-            Shown as
-            <p className="mt-1.5 border border-line bg-white/30 px-3 py-2.5 text-[13px] text-ink">{shownName || "Your name"}</p>
-          </div>
-          <label className="block text-ink/80">
-            City <span className="text-muted">(optional)</span>
-            <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Hyderabad" className={`${inputClass} border-line focus:border-ink`} />
-          </label>
-        </div>
-
-        <div>
-          <p className="text-ink/80">What you bought</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {STYLES.map((s) => (
-              <button key={s.slug} type="button" aria-pressed={slug === s.slug} onClick={() => setSlug(s.slug)} className={chip(slug === s.slug)}>
-                {s.inseam}&quot; {s.name.replace("Shielded ", "")}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {COLORS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-label={c.name}
-                aria-pressed={color === c.id}
-                title={c.name}
-                onClick={() => setColor(c.id)}
-                className={`mr-1 h-5 w-5 rounded-full ring-offset-2 ring-offset-bg ${color === c.id ? "ring-1 ring-ink" : "hover:ring-1 hover:ring-line"}`}
-                style={{ background: c.hex }}
-              />
-            ))}
-            <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-            {SIZES.map((s) => (
-              <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={chip(size === s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="text-ink/80">Fit</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {FITS.map((f) => (
-              <button key={f} type="button" aria-pressed={fit === f} onClick={() => setFit(f)} className={chip(fit === f)}>
-                {FIT_LABEL[f]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="text-ink/80">
-            Photos <span className="text-muted">(optional, up to {MAX_PHOTOS})</span>
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-2">
-            {photos.map((p, i) => (
-              <div key={p.url} className="relative h-16 w-16">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local blob URL preview */}
-                <img src={p.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {COLORS.map((c) => (
                 <button
+                  key={c.id}
                   type="button"
-                  aria-label={`Remove photo ${i + 1}`}
-                  onClick={() => removePhoto(i)}
-                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            {photos.length < MAX_PHOTOS && (
-              <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center border border-dashed border-[#bdbab2] text-[10px] text-muted hover:border-ink hover:text-ink">
-                <span className="text-lg leading-none">+</span>
-                Add
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    addPhotos(e.target.files);
-                    e.target.value = "";
-                  }}
+                  aria-label={c.name}
+                  aria-pressed={color === c.id}
+                  title={c.name}
+                  onClick={() => setColor(c.id)}
+                  className={`mr-1 h-5 w-5 rounded-full ring-offset-2 ring-offset-bg ${color === c.id ? "ring-1 ring-ink" : "hover:ring-1 hover:ring-line"}`}
+                  style={{ background: c.hex }}
                 />
-              </label>
-            )}
+              ))}
+              <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+              {SIZES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={size === s}
+                  onClick={() => setSize(s)}
+                  className={chip(size === s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
-          {photoError && <span className="mt-1 block text-accent">{photoError}</span>}
-        </div>
 
-        {error && (
-          <p role="alert" className="text-accent">
-            {error}
+          <div>
+            <p className="text-ink/80">Fit</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {FITS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={fit === f}
+                  onClick={() => setFit(f)}
+                  className={chip(fit === f)}
+                >
+                  {FIT_LABEL[f]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-ink/80">
+              Photos <span className="text-muted">(optional, up to {MAX_PHOTOS})</span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {photos.map((p, i) => (
+                <div key={p.url} className="relative h-16 w-16">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local blob URL preview */}
+                  <img src={p.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label={`Remove photo ${i + 1}`}
+                    onClick={() => removePhoto(i)}
+                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center border border-dashed border-[#bdbab2] text-[10px] text-muted hover:border-ink hover:text-ink">
+                  <span className="text-lg leading-none">+</span>
+                  Add
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      addPhotos(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            {photoError && <span className="mt-1 block text-accent">{photoError}</span>}
+          </div>
+
+          {error && (
+            <p role="alert" className="text-accent">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={sending}
+            className="w-full bg-ink py-3.5 text-[13px] text-white hover:bg-ink/85 disabled:opacity-60"
+          >
+            {sending ? "Posting…" : "Post review"}
+          </button>
+          <p className="text-center text-[11px] text-muted">
+            Your review appears on the site as soon as you post it.
           </p>
-        )}
-        <button type="submit" disabled={sending} className="w-full bg-ink py-3.5 text-[13px] text-white hover:bg-ink/85 disabled:opacity-60">
-          {sending ? "Posting…" : "Post review"}
-        </button>
-        <p className="text-center text-[11px] text-muted">Reviews appear once we&apos;ve checked them, usually within a day.</p>
-      </form>
+        </form>
       )}
     </Modal>
   );

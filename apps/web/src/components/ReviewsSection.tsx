@@ -15,7 +15,15 @@ const GAP_PX = 12;
 // next card peeks in and hints at scrolling.
 const CARD = "w-[82%] shrink-0 snap-start sm:w-[45%] lg:w-[30%]";
 
-function Arrow({ dir, disabled, onClick }: { dir: "left" | "right"; disabled: boolean; onClick: () => void }) {
+function Arrow({
+  dir,
+  disabled,
+  onClick,
+}: {
+  dir: "left" | "right";
+  disabled: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -24,7 +32,15 @@ function Arrow({ dir, disabled, onClick }: { dir: "left" | "right"; disabled: bo
       aria-label={dir === "left" ? "Previous reviews" : "Next reviews"}
       className="flex h-9 w-9 items-center justify-center rounded-full border border-ink/70 transition-colors hover:bg-ink hover:text-white disabled:cursor-default disabled:border-line disabled:text-muted disabled:hover:bg-transparent"
     >
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden="true"
+      >
         <path d={dir === "right" ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6"} />
       </svg>
     </button>
@@ -73,11 +89,18 @@ function ReviewCard({
         </span>
       </div>
       <h3 className="mt-3 text-[14px] font-medium">{review.title}</h3>
-      <p ref={textRef} className={`mt-2 text-xs leading-relaxed text-ink/75 ${expanded ? "" : "line-clamp-4"}`}>
+      <p
+        ref={textRef}
+        className={`mt-2 text-xs leading-relaxed text-ink/75 ${expanded ? "" : "line-clamp-4"}`}
+      >
         {review.body}
       </p>
       {(clamped || expanded) && (
-        <button type="button" onClick={() => setExpanded((e) => !e)} className="link-underline mt-1.5 self-start text-[11px]">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="link-underline mt-1.5 self-start text-[11px]"
+        >
           {expanded ? "Show less" : "Read more"}
         </button>
       )}
@@ -255,7 +278,7 @@ export default function ReviewsSection() {
 
       {thanks && (
         <p role="status" className="mt-6 bg-success/10 px-4 py-3 text-xs text-success">
-          Thanks, your review will appear once it&apos;s checked (usually within a day).{" "}
+          Thanks, your review is posted.{" "}
           <Link href="/reviews" className="link-underline">
             See your reviews
           </Link>
@@ -299,9 +322,17 @@ export default function ReviewsSection() {
             className="-mx-1 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {top.map((r, i) => (
-              <ReviewCard key={r.id} review={r} index={i + 1} total={top.length} isMine={mine.includes(r.id)} />
+              <ReviewCard
+                key={r.id}
+                review={r}
+                index={i + 1}
+                total={top.length}
+                isMine={mine.includes(r.id)}
+              />
             ))}
-            <div className={`${CARD.replace("snap-start", "snap-end")} flex flex-col justify-between bg-ink p-6 text-white`}>
+            <div
+              className={`${CARD.replace("snap-start", "snap-end")} flex flex-col justify-between bg-ink p-6 text-white`}
+            >
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/55">
                   That&apos;s the top {top.length}

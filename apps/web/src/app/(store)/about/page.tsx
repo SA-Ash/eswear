@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { REFILL_ENABLED } from "@/lib/features";
 import Image from "next/image";
 import Link from "next/link";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
 
 export const metadata: Metadata = { title: "About | Eswear" };
 
@@ -138,7 +137,16 @@ export default function AboutPage() {
 
       {/* Founder */}
       <section className="mt-10 grid border-y border-line lg:grid-cols-[1fr_1.2fr]">
-        <ImagePlaceholder label="Portrait: Mohan Nune" className="min-h-[420px]" />
+        {/* Full-length photo on black: shown whole (contain) on a matching black panel. */}
+        <div className="relative min-h-[520px] bg-black">
+          <Image
+            src="/photos/founder-mohan-nune.jpg"
+            alt="Mohan Nune, founder of eShieldz Healthcare Technologies"
+            fill
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            className="object-contain object-bottom"
+          />
+        </div>
         <div className="bg-surface/60 px-6 py-16 md:px-14 lg:px-12">
           <p className="eyebrow">The founder</p>
           <h2 className="mt-4 font-serif text-[clamp(2.5rem,4vw,3.5rem)] leading-none">Mohan Nune</h2>

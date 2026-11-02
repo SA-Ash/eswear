@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { type ClientSession, mongo, type Model, Types } from "mongoose";
 import {
@@ -9,6 +9,7 @@ import {
   type ReviewView,
   REVIEWS_PAGE_SIZE,
 } from "@eswear/shared";
+import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { AppException } from "../../common/errors/app.exception";
 import { MongoTx } from "../../infra/mongo/mongo-tx.service";
 import { OutboxService } from "../../infra/outbox/outbox.service";
@@ -49,8 +50,8 @@ const SORTS: Record<ListQuery["sort"], Record<string, 1 | -1>> = {
 };
 
 /**
- * Reviews (T17). Moderated: new and edited reviews are `pending` until
- * approved. `products.rating` is always recomputed from approved reviews
+ * Reviews (T17). New and edited reviews are published at once
+ * (REVIEWS_AUTO_APPROVE); with it off they're `pending` until approved. `products.rating` is always recomputed from approved reviews
  * (`ratings.recompute`), never written anywhere else.
  */
 @Injectable()
@@ -72,6 +73,7 @@ export class ReviewsService {
     private readonly queues: QueueService,
     private readonly tx: MongoTx,
     private readonly outbox: OutboxService,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   /** POST /reviews: creates or replaces the user's review of the product (pending again). */
@@ -102,6 +104,7 @@ export class ReviewsService {
     const city = input.city || (await this.addresses.getDefault(userId))?.city || "";
     const displayName = `${user.firstName || "SWEAR customer"}${user.lastName ? ` ${user.lastName[0]}.` : ""}`;
     const verified = await this.orders.hasDeliveredProduct(userId, product._id.toString());
+    const autoApprove = this.cfg.REVIEWS_AUTO_APPROVE;
 
     const review = await this.tx.run(async (session) => {
       const doc = await this.reviews
@@ -109,7 +112,7 @@ export class ReviewsService {
           { userId: new Types.ObjectId(userId), productId: product._id },
           {
             $set: {
-              status: "pending",
+              ...(autoApprove ? { status: "approved", approvedAt: new Date() } : { status: "pending" }),
               verified,
               rating: input.rating,
               fit: input.fit,
@@ -120,13 +123,13 @@ export class ReviewsService {
               // New photos replace the old ones once processed.
               ...(input.photoKeys.length ? { photos: [] } : {}),
             },
-            $unset: { approvedAt: 1, rejectedReason: 1 },
+            $unset: autoApprove ? { rejectedReason: 1 } : { approvedAt: 1, rejectedReason: 1 },
             $setOnInsert: { helpfulCount: 0, reportCount: 0 },
           },
           { upsert: true, returnDocument: "after", session },
         )
         .lean<ReviewRecord>();
-      // An edited review leaves the page until approved again.
+      // Updates the rating and the pages (an edited review leaves them until approved, when moderated).
       await this.outbox.add(session, {
         type: "ReviewChanged",
         payload: { reviewId: doc!._id.toString(), productId: product._id.toString() },

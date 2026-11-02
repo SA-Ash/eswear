@@ -35,6 +35,8 @@ export async function useTestEnv(
     COD_ENABLED: "true",
     EXPRESS_DELIVERY_ENABLED: "true",
     RETURNS_ENABLED: "true",
+    // The moderation flow is what the review tests cover; launch publishes at once.
+    REVIEWS_AUTO_APPROVE: "false",
     ...overrides,
   });
   await applyMigrations(mongoUrl);

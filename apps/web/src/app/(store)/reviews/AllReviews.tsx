@@ -140,8 +140,15 @@ export default function AllReviews() {
         </div>
 
         <div>
-          <p className="font-serif text-[clamp(3.5rem,6vw,5rem)] leading-none">{total ? avg.toFixed(1) : "–"}</p>
-          <Stars value={avg} size={15} className="mt-3" label={total ? `Average ${avg} out of 5` : "No ratings yet"} />
+          <p className="font-serif text-[clamp(3.5rem,6vw,5rem)] leading-none">
+            {total ? avg.toFixed(1) : "–"}
+          </p>
+          <Stars
+            value={avg}
+            size={15}
+            className="mt-3"
+            label={total ? `Average ${avg} out of 5` : "No ratings yet"}
+          />
           <p className="mt-2 text-xs text-ink/70">
             {total} {total === 1 ? "review" : "reviews"}
           </p>
@@ -167,7 +174,7 @@ export default function AllReviews() {
 
       {(thanks || deleted) && (
         <p role="status" className="mt-6 bg-success/10 px-4 py-3 text-xs text-success">
-          {deleted ? "Your review was deleted." : "Thanks, your review will appear once it's checked (usually within a day)."}
+          {deleted ? "Your review was deleted." : "Thanks, your review is posted."}
         </p>
       )}
 
@@ -209,11 +216,22 @@ export default function AllReviews() {
               ["1", "1 ★"],
             ] as [RatingFilter, string][]
           ).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={rating === id} onClick={() => set(setRating)(id)} className={chip(rating === id)}>
+            <button
+              key={id}
+              type="button"
+              aria-pressed={rating === id}
+              onClick={() => set(setRating)(id)}
+              className={chip(rating === id)}
+            >
               {label}
             </button>
           ))}
-          <button type="button" aria-pressed={withPhotos} onClick={() => set(setWithPhotos)(!withPhotos)} className={chip(withPhotos)}>
+          <button
+            type="button"
+            aria-pressed={withPhotos}
+            onClick={() => set(setWithPhotos)(!withPhotos)}
+            className={chip(withPhotos)}
+          >
             With photos
           </button>
           <label className={`${chip(!!size)} relative`}>
@@ -298,15 +316,23 @@ export default function AllReviews() {
         </div>
 
         {loading ? (
-          <p className="py-20 text-center text-xs text-muted">{list.error ? "Couldn't load reviews. Please try again." : "Loading reviews…"}</p>
+          <p className="py-20 text-center text-xs text-muted">
+            {list.error ? "Couldn't load reviews. Please try again." : "Loading reviews…"}
+          </p>
         ) : filteredCount === 0 ? (
           <div className="py-20 text-center">
-            <p className="font-serif text-3xl">{total ? "No reviews match those filters" : "No reviews yet"}</p>
+            <p className="font-serif text-3xl">
+              {total ? "No reviews match those filters" : "No reviews yet"}
+            </p>
             <p className="mt-2 text-xs text-ink/70">
               {total ? "Try clearing a filter." : "Wearing SWEAR? Yours could be the first review."}
             </p>
             {!total && (
-              <button type="button" onClick={() => setWriting(true)} className="mt-5 bg-ink px-5 py-3 text-xs text-white">
+              <button
+                type="button"
+                onClick={() => setWriting(true)}
+                className="mt-5 bg-ink px-5 py-3 text-xs text-white"
+              >
                 Write a review
               </button>
             )}
@@ -426,7 +452,11 @@ function ReviewRow({
         {review.verified && <p className="text-success">Verified buyer</p>}
         {isMine && (
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
-            {review.status === "pending" ? "Your review · being checked" : review.status === "rejected" ? "Your review · not published" : "Your review"}
+            {review.status === "pending"
+              ? "Your review · being checked"
+              : review.status === "rejected"
+                ? "Your review · not published"
+                : "Your review"}
           </p>
         )}
         <dl className="mt-3 space-y-0.5 text-ink/70">
@@ -455,30 +485,42 @@ function ReviewRow({
           </time>
         </div>
         <h2 className="mt-3 text-[15px] font-medium">{review.title}</h2>
-        <p className="mt-2 max-w-3xl whitespace-pre-line text-[13px] leading-relaxed text-ink/80">{review.body}</p>
+        <p className="mt-2 max-w-3xl whitespace-pre-line text-[13px] leading-relaxed text-ink/80">
+          {review.body}
+        </p>
         {review.photos.length > 0 && (
           <div className="mt-4 flex gap-2">
             {review.photos.map(({ url: src }, i) => (
-              <button key={i} type="button" onClick={() => onPhoto(src)} aria-label={`View photo ${i + 1}`} className="h-20 w-20 overflow-hidden">
+              <button
+                key={i}
+                type="button"
+                onClick={() => onPhoto(src)}
+                aria-label={`View photo ${i + 1}`}
+                className="h-20 w-20 overflow-hidden"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element -- customer photo (resized by the API) */}
-                <img src={src} alt="" className="h-full w-full object-cover transition-transform hover:scale-105" />
+                <img
+                  src={src}
+                  alt=""
+                  className="h-full w-full object-cover transition-transform hover:scale-105"
+                />
               </button>
             ))}
           </div>
         )}
         <div className="mt-4 flex items-center gap-4 text-[11px] text-ink/70">
           {!pending && (
-          <span>
-            Helpful?{" "}
-            <button
-              type="button"
-              onClick={onHelpful}
-              disabled={votedHelpful}
-              className="link-underline text-ink disabled:cursor-default disabled:no-underline disabled:text-success"
-            >
-              {votedHelpful ? "Thanks" : "Yes"} ({helpfulCount})
-            </button>
-          </span>
+            <span>
+              Helpful?{" "}
+              <button
+                type="button"
+                onClick={onHelpful}
+                disabled={votedHelpful}
+                className="link-underline text-ink disabled:cursor-default disabled:no-underline disabled:text-success"
+              >
+                {votedHelpful ? "Thanks" : "Yes"} ({helpfulCount})
+              </button>
+            </span>
           )}
           {isMine ? (
             <DeleteReviewButton id={review.id} title={review.title} onDeleted={onDeleted} />
