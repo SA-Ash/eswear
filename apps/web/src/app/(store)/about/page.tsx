@@ -26,7 +26,7 @@ const PILLARS = [
   },
 ];
 
-// Numbered like the diagram (photos/three-layers-diagram.jpg), top to bottom.
+// Numbered like the diagram (photos/three-layers-panel.jpg), top to bottom.
 const LAYERS = [
   { name: "Outer · Modal", body: "The soft side you see and feel: 90% modal, 10% elastane." },
   {
@@ -90,7 +90,7 @@ export default function AboutPage() {
           <div className="p-6 md:p-10">
             <div className="relative aspect-[3/4]">
               <Image
-                src="/photos/three-layers-diagram.jpg"
+                src="/photos/three-layers-panel.jpg"
                 alt="The three layers of the shielded panel: modal outer, stainless steel mesh, modal lining"
                 fill
                 preload

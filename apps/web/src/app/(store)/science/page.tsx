@@ -248,7 +248,7 @@ export default function SciencePage() {
       <section id="lab-results" className="grid scroll-mt-20 border-y border-line lg:grid-cols-2">
         <ImagePlaceholder
           label="An RF meter reading the signal from a phone in a jeans pocket"
-          src="/photos/rf-meter-pocket.jpg"
+          src="/photos/rf-meter-reading.jpg"
           sizes="(min-width: 1024px) 50vw, 100vw"
           className="min-h-[360px] lg:min-h-[560px]"
         />
