@@ -31,6 +31,8 @@ const ACTION_LABEL: Record<string, string> = {
   "staff.create": "Added staff",
   "staff.update": "Changed staff",
   "staff.reset_password": "Reset a password",
+  "staff.request_approved": "Approved an access request",
+  "staff.request_declined": "Declined an access request",
 };
 
 function AuditView() {

@@ -87,7 +87,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
 export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const onLogin = pathname === "/admin/login";
+  // Public pages: no portal session needed.
+  const onLogin = pathname === "/admin/login" || pathname === "/admin/request-access";
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
 
@@ -169,7 +170,15 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                         }`}
                       >
                         {item.icon}
-                        {item.label}
+                        <span className="flex-1">{item.label}</span>
+                        {item.href === "/admin/staff" && !!me.pendingRequests && (
+                          <span
+                            className="rounded-full bg-accent px-1.5 text-[10px] font-medium text-white"
+                            aria-label={`${me.pendingRequests} access requests waiting`}
+                          >
+                            {me.pendingRequests}
+                          </span>
+                        )}
                       </Link>
                     )}
                   </li>

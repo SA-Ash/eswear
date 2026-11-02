@@ -22,6 +22,110 @@ const ROLE_HELP: Record<StaffRole, string> = {
   super_admin: "Everything, including revenue, refunds, prices, coupons, staff and the audit log.",
 };
 
+type AccessRequest = {
+  id: string;
+  email: string;
+  name: string;
+  reason: string;
+  status: "pending" | "approved" | "declined";
+  role: StaffRole | null;
+  decidedByEmail: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+};
+
+/** People who asked to join from /admin/request-access. */
+function AccessRequests({ onApproved }: { onApproved: (email: string, password: string) => void }) {
+  const [tab, setTab] = useState<"pending" | "approved" | "declined">("pending");
+  const { data, error, reload } = useAdmin<{ items: AccessRequest[] }>(`/staff/requests?status=${tab}`);
+  const [roles, setRoles] = useState<Record<string, StaffRole>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function decide(r: AccessRequest, approve: boolean) {
+    setMsg(null);
+    try {
+      if (approve) {
+        const role = roles[r.id] ?? "admin";
+        const res = await adminApi.post<{ password: string }>(`/staff/requests/${r.id}/approve`, { role });
+        onApproved(r.email, res.data.password);
+      } else {
+        if (!window.confirm(`Decline ${r.email}'s request?`)) return;
+        await adminApi.post(`/staff/requests/${r.id}/decline`);
+      }
+      reload();
+    } catch (e) {
+      setMsg(errorMessage(e));
+    }
+  }
+
+  const items = data?.items ?? [];
+  return (
+    <Card title="Access requests" className="mb-6">
+      <div className="mb-4 flex gap-1">
+        {(["pending", "approved", "declined"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`rounded-full px-3 py-1 text-[12px] capitalize ${
+              tab === t ? "bg-ink text-white" : "border border-line bg-white hover:border-ink"
+            }`}
+          >
+            {t === "pending" ? "Waiting" : t}
+          </button>
+        ))}
+      </div>
+      {(error || msg) && (
+        <div className="mb-3">
+          <Notice kind="error">{error ?? msg}</Notice>
+        </div>
+      )}
+      {!items.length ? (
+        <p className="text-[13px] text-muted">
+          {tab === "pending"
+            ? "No one is waiting. New team members can ask from the sign-in page (Request access)."
+            : `No ${tab} requests.`}
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {items.map((r) => (
+            <li key={r.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px]">
+                  {r.name} <span className="text-[12px] text-muted">· {r.email}</span>
+                </p>
+                {r.reason && <p className="mt-0.5 text-[12px] text-ink/80">“{r.reason}”</p>}
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Asked {when(r.createdAt)}
+                  {r.decidedByEmail &&
+                    ` · ${r.status} by ${r.decidedByEmail} ${when(r.decidedAt)}${r.role ? ` as ${ROLE_LABEL[r.role]}` : ""}`}
+                </p>
+              </div>
+              {r.status === "pending" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={`Role for ${r.email}`}
+                    value={roles[r.id] ?? "admin"}
+                    onChange={(e) => setRoles({ ...roles, [r.id]: e.target.value as StaffRole })}
+                    className={`${inputClass} w-auto`}
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="super_admin">Super admin</option>
+                  </select>
+                  <Button onClick={() => void decide(r, true)}>Approve</Button>
+                  <Button variant="danger" onClick={() => void decide(r, false)}>
+                    Decline
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function StaffView() {
   const me = useMe();
   const { data, error, loading, reload } = useAdmin<{ items: StaffRow[] }>("/staff");
@@ -78,6 +182,13 @@ function StaffView() {
           <Notice kind="error">{error ?? msg}</Notice>
         </div>
       )}
+
+      <AccessRequests
+        onApproved={(email, password) => {
+          setSecret({ email, password });
+          reload();
+        }}
+      />
 
       <Card title="Add someone">
         <form

@@ -13,7 +13,14 @@ export const adminApi = axios.create({
 });
 
 export type StaffRole = "admin" | "super_admin";
-export type Me = { id: string; email: string; name: string; role: StaffRole };
+export type Me = {
+  id: string;
+  email: string;
+  name: string;
+  role: StaffRole;
+  /** Super admins: access requests waiting for a decision. */
+  pendingRequests?: number;
+};
 
 export const ROLE_LABEL: Record<StaffRole, string> = { admin: "Admin", super_admin: "Super admin" };
 

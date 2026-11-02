@@ -113,7 +113,9 @@ export default function AdminDashboard() {
                       {o.totalPaise !== undefined && (
                         <span className="w-20 text-right text-[13px]">{rupees(o.totalPaise)}</span>
                       )}
-                      <span className="hidden w-28 text-right text-[11px] text-muted sm:block">{when(o.placedAt)}</span>
+                      <span className="hidden w-28 text-right text-[11px] text-muted sm:block">
+                        {when(o.placedAt)}
+                      </span>
                     </Link>
                   </li>
                 ))}

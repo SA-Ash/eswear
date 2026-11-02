@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Field, inputClass, Notice } from "@/components/admin/ui";
@@ -72,6 +73,12 @@ export default function AdminLogin() {
           <Button type="submit" disabled={busy} className="w-full py-2.5">
             {busy ? "Signing in…" : "Sign in"}
           </Button>
+          <p className="text-center text-[12px] text-muted">
+            New to the team?{" "}
+            <Link href="/admin/request-access" className="underline">
+              Request access
+            </Link>
+          </p>
         </form>
       </div>
     </div>

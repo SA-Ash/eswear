@@ -8,7 +8,16 @@ import { ErrorCode } from "@eswear/shared";
 import { AppException } from "../../common/errors/app.exception";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "../auth/password";
-import { AdminAudit, Staff, type StaffRecord, type StaffRole } from "./staff.schema";
+import { NotificationsService } from "../notifications/notifications.service";
+import {
+  type AccessRequestStatus,
+  AdminAudit,
+  Staff,
+  StaffAccessRequest,
+  type StaffAccessRequestRecord,
+  type StaffRecord,
+  type StaffRole,
+} from "./staff.schema";
 
 export const ADMIN_COOKIE = "es_adm";
 const SESSION_TTL_SEC = 8 * 60 * 60;
@@ -46,6 +55,8 @@ export class StaffService {
   constructor(
     @InjectModel(Staff.name) private readonly staff: Model<Staff>,
     @InjectModel(AdminAudit.name) private readonly audits: Model<AdminAudit>,
+    @InjectModel(StaffAccessRequest.name) private readonly requests: Model<StaffAccessRequest>,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
@@ -138,6 +149,102 @@ export class StaffService {
       { _id: id },
       { $set: { passwordHash: await hashPassword(next) }, $inc: { sessionVersion: 1 } },
     );
+  }
+
+  // ── Access requests ──
+
+  /**
+   * Public: someone asks for an account. The reply is the same whether or not
+   * the email already has an account or a pending request (no enumeration).
+   */
+  async requestAccess(input: { email: string; name: string; reason?: string }) {
+    const email = input.email.trim().toLowerCase();
+    const known =
+      (await this.staff.exists({ email })) || (await this.requests.exists({ email, status: "pending" }));
+    if (known) return;
+    await this.requests.create({ email, name: input.name.trim(), reason: input.reason?.trim() ?? "" });
+    const supers = await this.staff.find({ role: "super_admin", active: true }, { email: 1 }).lean();
+    const reviewUrl = `${this.cfg.WEB_URL.replace(/\/$/, "")}/admin/staff`;
+    for (const s of supers) {
+      await this.notifications.send({
+        to: { email: s.email },
+        template: "staff.access_request",
+        channels: ["email"],
+        data: { name: input.name.trim(), email, reason: input.reason?.trim() ?? "", reviewUrl },
+      });
+    }
+  }
+
+  async listRequests(status: AccessRequestStatus = "pending") {
+    const rows = await this.requests
+      .find({ status })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean<StaffAccessRequestRecord[]>();
+    return rows.map((r) => ({
+      id: r._id.toString(),
+      email: r.email,
+      name: r.name,
+      reason: r.reason,
+      status: r.status,
+      role: r.role ?? null,
+      decidedByEmail: r.decidedByEmail ?? null,
+      decidedAt: r.decidedAt ?? null,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  pendingRequestCount() {
+    return this.requests.countDocuments({ status: "pending" });
+  }
+
+  /** Approve: creates the account with `role` and returns its one-time password. */
+  async approveRequest(id: string, role: StaffRole, by: StaffUser) {
+    const r = await this.pendingRequest(id);
+    const created = await this.create({ email: r.email, name: r.name, role }, by.id);
+    await this.requests.updateOne(
+      { _id: r._id },
+      {
+        $set: {
+          status: "approved",
+          role,
+          decidedBy: new Types.ObjectId(by.id),
+          decidedByEmail: by.email,
+          decidedAt: new Date(),
+        },
+      },
+    );
+    return created;
+  }
+
+  async declineRequest(id: string, by: StaffUser) {
+    const r = await this.pendingRequest(id);
+    await this.requests.updateOne(
+      { _id: r._id },
+      {
+        $set: {
+          status: "declined",
+          decidedBy: new Types.ObjectId(by.id),
+          decidedByEmail: by.email,
+          decidedAt: new Date(),
+        },
+      },
+    );
+    return r;
+  }
+
+  private async pendingRequest(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw this.requestNotFound();
+    const r = await this.requests.findById(id).lean<StaffAccessRequestRecord>();
+    if (!r) throw this.requestNotFound();
+    if (r.status !== "pending") {
+      throw new AppException(ErrorCode.CONFLICT, HttpStatus.CONFLICT, `This request was already ${r.status}`);
+    }
+    return r;
+  }
+
+  private requestNotFound() {
+    return new AppException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "Access request not found");
   }
 
   // ── Sessions ──

@@ -30,6 +30,13 @@ const page = {
 };
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
+class AccessRequestDto extends createZodDto(
+  z.object({ email: z.email(), name: z.string().min(2).max(80), reason: z.string().max(500).optional() }),
+) {}
+class ApproveDto extends createZodDto(z.object({ role: z.enum(STAFF_ROLES) })) {}
+class RequestsQueryDto extends createZodDto(
+  z.object({ status: z.enum(["pending", "approved", "declined"]).default("pending") }),
+) {}
 class LoginDto extends createZodDto(z.object({ email: z.email(), password: z.string().min(1).max(200) })) {}
 class PasswordDto extends createZodDto(
   z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(MIN_PASSWORD).max(200) }),
@@ -105,7 +112,7 @@ export class AdminAuthController {
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @RateLimit(
-    { key: "body.email", limit: 5, windowSec: 15 * 60, name: "admin-login" },
+    { key: "body.email", limit: 10, windowSec: 15 * 60, name: "admin-login" },
     { key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-ip" },
   )
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
@@ -124,10 +131,25 @@ export class AdminAuthController {
     this.staff.clearSession(res);
   }
 
+  /** Public: ask for a portal account. Same reply whatever the email (no enumeration). */
+  @Post("request-access")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RateLimit(
+    { key: "ip", limit: 5, windowSec: 3600, name: "admin-request-access" },
+    { key: "body.email", limit: 3, windowSec: 24 * 3600, name: "admin-request-access-email" },
+  )
+  async requestAccess(@Body() body: AccessRequestDto) {
+    await this.staff.requestAccess(body);
+    return { received: true };
+  }
+
   @Get("me")
   @UseGuards(StaffGuard)
-  me(@CurrentStaff() me: StaffUser) {
-    return me;
+  async me(@CurrentStaff() me: StaffUser) {
+    // Super admins see waiting access requests as a badge in the sidebar.
+    return me.role === "super_admin"
+      ? { ...me, pendingRequests: await this.staff.pendingRequestCount() }
+      : me;
   }
 
   @Post("password")
@@ -316,6 +338,28 @@ export class AdminController {
     const r = await this.staff.resetPassword(id);
     await this.staff.audit(me, "staff.reset_password", id);
     return r;
+  }
+
+  @Get("staff/requests")
+  @SuperAdminOnly()
+  requests(@Query() q: RequestsQueryDto) {
+    return this.staff.listRequests(q.status).then((items) => ({ items }));
+  }
+
+  @Post("staff/requests/:id/approve")
+  @SuperAdminOnly()
+  async approve(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ApproveDto) {
+    const r = await this.staff.approveRequest(id, body.role, me);
+    await this.staff.audit(me, "staff.request_approved", r.staff.email, { role: body.role });
+    return r;
+  }
+
+  @Post("staff/requests/:id/decline")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async decline(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const r = await this.staff.declineRequest(id, me);
+    await this.staff.audit(me, "staff.request_declined", r.email);
   }
 
   @Get("audit")

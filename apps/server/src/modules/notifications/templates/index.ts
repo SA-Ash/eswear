@@ -22,6 +22,7 @@ import {
 } from "./support";
 import { accountDeleted, type AccountDeletedData } from "./privacy";
 import { opsAlert, type OpsAlertData } from "./ops";
+import { staffAccessRequest, type StaffAccessRequestData } from "./staff";
 import { backInStock, type BackInStockData } from "./stock";
 import { refillPaymentFailed, refillReminder, type RefillMessageData } from "./refill";
 import type { NotificationTemplate } from "./template.types";
@@ -47,6 +48,7 @@ export interface TemplateData {
   "newsletter.confirm": NewsletterConfirmData;
   "stock.back_in_stock": BackInStockData;
   "ops.alert": OpsAlertData;
+  "staff.access_request": StaffAccessRequestData;
   "account.deleted": AccountDeletedData;
 }
 
@@ -72,6 +74,7 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "newsletter.confirm": newsletterConfirm,
   "stock.back_in_stock": backInStock,
   "ops.alert": opsAlert,
+  "staff.access_request": staffAccessRequest,
   "account.deleted": accountDeleted,
 };
 

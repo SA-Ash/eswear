@@ -1,5 +1,6 @@
 import type { TestingModule } from "@nestjs/testing";
 import { briefSku } from "@eswear/shared";
+import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import { StaffService } from "../src/modules/admin/staff.service";
 import { seed } from "./support/catalog";
 import { checkoutBody, placeOrder } from "./support/checkout";
@@ -196,5 +197,55 @@ describe("admin portal", () => {
         (await client(t).post("/admin/auth/login", { email: "ops@eswear.test", password: "another-pass-1" }))
           .status === 200,
     );
+  });
+
+  it("access requests: anyone can ask; super admins are emailed, approve with a role or decline", async () => {
+    const owner = await login("owner@eswear.test", pw.super);
+    // Public form; the same reply for a known staff email (no enumeration).
+    await client(t)
+      .post("/admin/auth/request-access", {
+        email: "Packer@Eswear.test",
+        name: "Priya Packer",
+        reason: "I pack orders",
+      })
+      .expect(202);
+    await client(t)
+      .post("/admin/auth/request-access", { email: "ops@eswear.test", name: "Someone" })
+      .expect(202);
+    await client(t)
+      .post("/admin/auth/request-access", { email: "temp@eswear.test", name: "Temp Person" })
+      .expect(202);
+
+    await waitFor(() =>
+      MemoryInbox.sent.some((m) => m.channel === "email" && m.message.to === "owner@eswear.test"),
+    );
+    expect((await owner.get("/admin/auth/me").expect(200)).body.pendingRequests).toBe(2);
+
+    const pending = (await owner.get("/admin/staff/requests").expect(200)).body.items;
+    expect(pending.map((r: { email: string }) => r.email).sort()).toEqual([
+      "packer@eswear.test",
+      "temp@eswear.test",
+    ]);
+    const packer = pending.find((r: { email: string }) => r.email === "packer@eswear.test");
+    const temp = pending.find((r: { email: string }) => r.email === "temp@eswear.test");
+
+    const ops = await login("ops@eswear.test", "another-pass-1"); // changed in the test above
+    await ops.get("/admin/staff/requests").expect(403);
+    await ops.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(403);
+
+    const approved = (
+      await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(201)
+    ).body;
+    expect(approved.staff).toMatchObject({ email: "packer@eswear.test", role: "admin" });
+    await (await login("packer@eswear.test", approved.password)).get("/admin/dashboard").expect(200);
+    await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(409);
+
+    await owner.post(`/admin/staff/requests/${temp.id}/decline`).expect(204);
+    expect((await owner.get("/admin/staff/requests").expect(200)).body.items).toHaveLength(0);
+    const declined = (await owner.get("/admin/staff/requests?status=declined").expect(200)).body.items;
+    expect(declined[0]).toMatchObject({ email: "temp@eswear.test", decidedByEmail: "owner@eswear.test" });
+    await client(t)
+      .post("/admin/auth/login", { email: "temp@eswear.test", password: "whatever-pass" })
+      .expect(401);
   });
 });

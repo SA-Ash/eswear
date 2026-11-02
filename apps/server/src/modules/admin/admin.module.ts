@@ -10,7 +10,14 @@ import { ReviewDoc, ReviewDocSchema } from "../reviews/review.schema";
 import { User, UserSchema } from "../users/user.schema";
 import { AdminAuthController, AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
-import { AdminAudit, AdminAuditSchema, Staff, StaffSchema } from "./staff.schema";
+import {
+  AdminAudit,
+  AdminAuditSchema,
+  Staff,
+  StaffAccessRequest,
+  StaffAccessRequestSchema,
+  StaffSchema,
+} from "./staff.schema";
 import { StaffGuard } from "./staff.guard";
 import { StaffService } from "./staff.service";
 
@@ -21,6 +28,7 @@ import { StaffService } from "./staff.service";
     MongooseModule.forFeature([
       { name: Staff.name, schema: StaffSchema },
       { name: AdminAudit.name, schema: AdminAuditSchema },
+      { name: StaffAccessRequest.name, schema: StaffAccessRequestSchema },
     ]),
   ],
   providers: [StaffService],

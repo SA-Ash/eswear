@@ -68,3 +68,44 @@ export class AdminAudit {
 }
 export const AdminAuditSchema = SchemaFactory.createForClass(AdminAudit);
 
+export const ACCESS_REQUEST_STATUSES = ["pending", "approved", "declined"] as const;
+export type AccessRequestStatus = (typeof ACCESS_REQUEST_STATUSES)[number];
+
+/**
+ * `staff_requests`: someone asking for a portal account (from /admin/request-access).
+ * A super admin approves (picking the role, which creates the Staff account) or declines.
+ * Indexes (migration): { status, createdAt: -1 } · email unique while pending.
+ */
+@Schema({ collection: "staff_requests", versionKey: false, timestamps: true })
+export class StaffAccessRequest {
+  @Prop({ required: true, lowercase: true, trim: true })
+  email: string;
+
+  @Prop({ required: true, trim: true })
+  name: string;
+
+  /** What they need it for ("I pack the orders", …). */
+  @Prop({ default: "" })
+  reason: string;
+
+  @Prop({ required: true, enum: ACCESS_REQUEST_STATUSES, default: "pending" })
+  status: AccessRequestStatus;
+
+  /** The role given on approval. */
+  @Prop({ enum: STAFF_ROLES })
+  role?: StaffRole;
+
+  @Prop({ type: Types.ObjectId })
+  decidedBy?: Types.ObjectId;
+
+  @Prop()
+  decidedByEmail?: string;
+
+  @Prop()
+  decidedAt?: Date;
+
+  createdAt: Date;
+  updatedAt: Date;
+}
+export const StaffAccessRequestSchema = SchemaFactory.createForClass(StaffAccessRequest);
+export type StaffAccessRequestRecord = StaffAccessRequest & { _id: Types.ObjectId };
