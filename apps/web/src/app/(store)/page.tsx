@@ -48,7 +48,7 @@ export default function Home() {
         </div>
         <ImagePlaceholder
           label="A phone slipped into a jeans pocket, right against the body"
-          src="/photos/phone-in-pocket.jpg"
+          src="/photos/hero-phone-pocket.jpg"
           sizes="(min-width: 1024px) 40vw, 100vw"
           className="min-h-[520px] lg:min-h-[720px]"
         />
@@ -83,7 +83,7 @@ export default function Home() {
       <section id="science" className="grid scroll-mt-20 border-y border-line lg:grid-cols-2">
         <ImagePlaceholder
           label="Close-up of the knitted stainless steel shielding fabric"
-          src="/photos/steel-mesh-fabric.jpg"
+          src="/photos/shielding-fabric.jpg"
           sizes="(min-width: 1024px) 50vw, 100vw"
           className="aspect-[4/3]"
         />
