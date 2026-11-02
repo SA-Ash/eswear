@@ -1,3 +1,4 @@
+import { StaffModule } from "./modules/admin/admin.module";
 import { Module } from "@nestjs/common";
 import { IdempotencyModule } from "./common/idempotency/idempotency.module";
 import { ConfigModule } from "./config/config.module";
@@ -49,6 +50,7 @@ import { UsersModule } from "./modules/users/users.module";
     RefillModule,
     UploadsCoreModule,
     ReviewsModule,
+    StaffModule,
     ContentModule,
     OrdersModule,
   ],

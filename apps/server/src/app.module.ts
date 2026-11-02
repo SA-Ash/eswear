@@ -1,3 +1,4 @@
+import { AdminHttpModule } from "./modules/admin/admin.module";
 import { type MiddlewareConsumer, Module, type NestModule, RequestMethod } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ZodSerializerInterceptor, ZodValidationPipe } from "nestjs-zod";
@@ -39,6 +40,7 @@ import { MeModule } from "./modules/users/me.module";
     ReviewsHttpModule,
     ContentHttpModule,
     OverviewHttpModule,
+    AdminHttpModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

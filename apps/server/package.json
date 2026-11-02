@@ -30,6 +30,7 @@
     "cache:stats": "pnpm build && node dist/scripts/cache-stats.js",
     "seed": "pnpm build && node dist/scripts/seed.js",
     "return:received": "pnpm build && node dist/scripts/mark-return-received.js",
+    "staff:create": "pnpm build && node dist/scripts/create-staff.js",
     "reviews:moderate": "pnpm build && node dist/scripts/moderate-reviews.js",
     "webhooks:replay": "pnpm build && node dist/scripts/replay-webhooks.js",
     "refill:run": "pnpm build && node dist/scripts/refill-run.js",

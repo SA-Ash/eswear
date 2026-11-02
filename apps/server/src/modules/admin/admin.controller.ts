@@ -1,0 +1,326 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
+import { ApiExcludeController } from "@nestjs/swagger";
+import type { Response } from "express";
+import { createZodDto } from "nestjs-zod";
+import { z } from "zod";
+import { ORDER_STATUSES } from "@eswear/shared";
+import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
+import { AdminService } from "./admin.service";
+import { STAFF_ROLES } from "./staff.schema";
+import { CurrentStaff, StaffGuard, SuperAdminOnly } from "./staff.guard";
+import { MIN_PASSWORD, type StaffUser, StaffService } from "./staff.service";
+
+const page = {
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(5).max(100).default(25),
+};
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+
+class LoginDto extends createZodDto(z.object({ email: z.email(), password: z.string().min(1).max(200) })) {}
+class PasswordDto extends createZodDto(
+  z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(MIN_PASSWORD).max(200) }),
+) {}
+class OrdersQueryDto extends createZodDto(
+  z.object({
+    status: z.union([z.enum(ORDER_STATUSES), z.enum(["to_ship", "in_transit"])]).optional(),
+    q: z.string().max(80).optional(),
+    ...page,
+  }),
+) {}
+class SearchQueryDto extends createZodDto(z.object({ q: z.string().max(80).optional(), ...page })) {}
+class ReviewsQueryDto extends createZodDto(
+  z.object({ status: z.enum(["pending", "approved", "rejected"]).optional(), ...page }),
+) {}
+class StockDto extends createZodDto(
+  z.object({
+    delta: z
+      .number()
+      .int()
+      .min(-10_000)
+      .max(10_000)
+      .refine((n) => n !== 0, "Not zero"),
+    note: z.string().min(2).max(200),
+  }),
+) {}
+class EtaDto extends createZodDto(z.object({ eta: day.nullable() })) {}
+class ReviewStatusDto extends createZodDto(
+  z.object({ status: z.enum(["approved", "rejected"]), reason: z.string().max(200).optional() }),
+) {}
+class RefundDto extends createZodDto(
+  z.object({ amountPaise: z.number().int().min(100), reason: z.string().min(3).max(200) }),
+) {}
+class SaleDto extends createZodDto(
+  z.object({
+    percentOff: z.number().int().min(0).max(90).optional(),
+    amountOffPaise: z.number().int().min(0).nullable().optional(),
+    endsAt: day.optional(),
+    active: z.boolean().optional(),
+  }),
+) {}
+class CouponDto extends createZodDto(
+  z.object({
+    code: z.string().regex(/^[A-Za-z0-9]{3,20}$/, "3–20 letters or digits"),
+    type: z.enum(["percent", "flat"]),
+    value: z.number().int().min(1),
+    minOrderPaise: z.number().int().min(0).optional(),
+    firstOrderOnly: z.boolean().default(false),
+    perUserLimit: z.number().int().min(1).max(100).default(1),
+    usageLimit: z.number().int().min(1).optional(),
+    endsAt: day.optional(),
+    label: z.string().max(80).optional(),
+  }),
+) {}
+class CouponActiveDto extends createZodDto(z.object({ active: z.boolean() })) {}
+class StaffCreateDto extends createZodDto(
+  z.object({ email: z.email(), name: z.string().min(2).max(80), role: z.enum(STAFF_ROLES) }),
+) {}
+class StaffPatchDto extends createZodDto(
+  z.object({
+    name: z.string().min(2).max(80).optional(),
+    role: z.enum(STAFF_ROLES).optional(),
+    active: z.boolean().optional(),
+  }),
+) {}
+
+/** Admin portal sign-in (email + password, 8 h cookie). */
+@ApiExcludeController()
+@Controller("admin/auth")
+export class AdminAuthController {
+  constructor(private readonly staff: StaffService) {}
+
+  @Post("login")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit(
+    { key: "body.email", limit: 5, windowSec: 15 * 60, name: "admin-login" },
+    { key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-ip" },
+  )
+  async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
+    const s = await this.staff.login(body.email, body.password);
+    this.staff.setSession(res, s);
+    await this.staff.audit(
+      { id: s._id.toString(), email: s.email, name: s.name, role: s.role },
+      "auth.login",
+    );
+    return { id: s._id.toString(), email: s.email, name: s.name, role: s.role };
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@Res({ passthrough: true }) res: Response) {
+    this.staff.clearSession(res);
+  }
+
+  @Get("me")
+  @UseGuards(StaffGuard)
+  me(@CurrentStaff() me: StaffUser) {
+    return me;
+  }
+
+  @Post("password")
+  @UseGuards(StaffGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RateLimit({ key: "ip", limit: 10, windowSec: 3600, name: "admin-password" })
+  async password(
+    @CurrentStaff() me: StaffUser,
+    @Body() body: PasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.staff.changeOwnPassword(me.id, body.currentPassword, body.newPassword);
+    await this.staff.audit(me, "auth.password_changed");
+    this.staff.clearSession(res);
+  }
+}
+
+/** Operations (admin + super admin) and money/staff (super admin only). */
+@ApiExcludeController()
+@Controller("admin")
+@UseGuards(StaffGuard)
+export class AdminController {
+  constructor(
+    private readonly admin: AdminService,
+    private readonly staff: StaffService,
+  ) {}
+
+  @Get("dashboard")
+  dashboard(@CurrentStaff() me: StaffUser) {
+    return this.admin.dashboard(me);
+  }
+
+  // ── Orders ──
+
+  @Get("orders")
+  orders(@CurrentStaff() me: StaffUser, @Query() q: OrdersQueryDto) {
+    return this.admin.listOrders(me, q);
+  }
+
+  @Get("orders/:id")
+  order(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    return this.admin.orderDetail(me, id);
+  }
+
+  @Post("orders/:id/retry-shipment")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async retryShipment(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const o = await this.admin.retryShipment(id);
+    await this.staff.audit(me, "order.retry_shipment", o.number);
+  }
+
+  @Post("orders/:id/refund")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async refund(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: RefundDto) {
+    const o = await this.admin.refund(id, body.amountPaise, body.reason);
+    await this.staff.audit(me, "order.refund", o.number, {
+      amountPaise: body.amountPaise,
+      reason: body.reason,
+    });
+  }
+
+  // ── Customers ──
+
+  @Get("customers")
+  customers(@CurrentStaff() me: StaffUser, @Query() q: SearchQueryDto) {
+    return this.admin.listCustomers(me, q);
+  }
+
+  // ── Inventory ──
+
+  @Get("inventory")
+  inventory() {
+    return this.admin.listInventory();
+  }
+
+  @Post("inventory/:sku/adjust")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async adjust(@CurrentStaff() me: StaffUser, @Param("sku") sku: string, @Body() body: StockDto) {
+    await this.admin.adjustStock(sku, body.delta, `admin:${me.email}: ${body.note}`);
+    await this.staff.audit(me, "inventory.adjust", sku, { delta: body.delta, note: body.note });
+  }
+
+  @Put("inventory/:sku/restock-eta")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async eta(@CurrentStaff() me: StaffUser, @Param("sku") sku: string, @Body() body: EtaDto) {
+    await this.admin.setRestockEta(sku, body.eta);
+    await this.staff.audit(me, "inventory.restock_eta", sku, { eta: body.eta });
+  }
+
+  // ── Reviews ──
+
+  @Get("reviews")
+  reviews(@Query() q: ReviewsQueryDto) {
+    return this.admin.listReviews(q);
+  }
+
+  @Patch("reviews/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async reviewStatus(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ReviewStatusDto) {
+    await this.admin.setReviewStatus(id, body.status, body.reason);
+    await this.staff.audit(me, `review.${body.status === "approved" ? "show" : "hide"}`, id, {
+      reason: body.reason,
+    });
+  }
+
+  @Delete("reviews/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteReview(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const r = await this.admin.deleteReview(id);
+    await this.staff.audit(me, "review.delete", id, { title: r.title, author: r.author?.displayName });
+  }
+
+  // ── Money (super admin) ──
+
+  @Get("finance")
+  @SuperAdminOnly()
+  finance(@Query("days") days?: string) {
+    const n = Math.min(Math.max(Number(days) || 30, 7), 90);
+    return this.admin.revenue(n);
+  }
+
+  @Get("pricing/sale")
+  @SuperAdminOnly()
+  sale() {
+    return this.admin.getSale();
+  }
+
+  @Patch("pricing/sale")
+  @SuperAdminOnly()
+  async updateSale(@CurrentStaff() me: StaffUser, @Body() body: SaleDto) {
+    const sale = await this.admin.updateSale(body);
+    await this.staff.audit(me, "pricing.sale", "Launch sale", body);
+    return sale;
+  }
+
+  @Get("pricing/coupons")
+  @SuperAdminOnly()
+  coupons() {
+    return this.admin.listCoupons();
+  }
+
+  @Post("pricing/coupons")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async createCoupon(@CurrentStaff() me: StaffUser, @Body() body: CouponDto) {
+    const code = await this.admin.createCoupon(body);
+    await this.staff.audit(me, "pricing.coupon_create", code, body);
+  }
+
+  @Patch("pricing/coupons/:id")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async couponActive(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: CouponActiveDto) {
+    const code = await this.admin.setCouponActive(id, body.active);
+    await this.staff.audit(me, body.active ? "pricing.coupon_on" : "pricing.coupon_off", code);
+  }
+
+  // ── Staff & audit (super admin) ──
+
+  @Get("staff")
+  @SuperAdminOnly()
+  staffList() {
+    return this.staff.list().then((items) => ({ items }));
+  }
+
+  @Post("staff")
+  @SuperAdminOnly()
+  async createStaff(@CurrentStaff() me: StaffUser, @Body() body: StaffCreateDto) {
+    const r = await this.staff.create(body, me.id);
+    await this.staff.audit(me, "staff.create", body.email, { role: body.role });
+    return r;
+  }
+
+  @Patch("staff/:id")
+  @SuperAdminOnly()
+  async updateStaff(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: StaffPatchDto) {
+    const s = await this.staff.update(id, body, me);
+    await this.staff.audit(me, "staff.update", s.email, body);
+    return s;
+  }
+
+  @Post("staff/:id/reset-password")
+  @SuperAdminOnly()
+  async resetPassword(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const r = await this.staff.resetPassword(id);
+    await this.staff.audit(me, "staff.reset_password", id);
+    return r;
+  }
+
+  @Get("audit")
+  @SuperAdminOnly()
+  auditLog(@Query() q: SearchQueryDto) {
+    return this.staff.auditLog(q.page, q.pageSize);
+  }
+}

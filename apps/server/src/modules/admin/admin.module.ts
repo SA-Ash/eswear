@@ -1,0 +1,48 @@
+import { Global, Module } from "@nestjs/common";
+import { MongooseModule } from "@nestjs/mongoose";
+import { InventoryItem, InventoryItemSchema } from "../catalog/inventory.schema";
+import { Product, ProductSchema } from "../catalog/product.schema";
+import { SaleEvent, SaleEventSchema } from "../catalog/sale-event.schema";
+import { OrderDoc, OrderDocSchema } from "../orders/order.schema";
+import { PaymentDoc, PaymentDocSchema } from "../payments/payment.schema";
+import { Coupon, CouponSchema } from "../pricing/coupon.schema";
+import { ReviewDoc, ReviewDocSchema } from "../reviews/review.schema";
+import { User, UserSchema } from "../users/user.schema";
+import { AdminAuthController, AdminController } from "./admin.controller";
+import { AdminService } from "./admin.service";
+import { AdminAudit, AdminAuditSchema, Staff, StaffSchema } from "./staff.schema";
+import { StaffGuard } from "./staff.guard";
+import { StaffService } from "./staff.service";
+
+/** Staff accounts (global: the create-staff script uses StaffService too). */
+@Global()
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Staff.name, schema: StaffSchema },
+      { name: AdminAudit.name, schema: AdminAuditSchema },
+    ]),
+  ],
+  providers: [StaffService],
+  exports: [StaffService],
+})
+export class StaffModule {}
+
+/** API: `/v1/admin/*` (the admin portal at /admin on the website). */
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: OrderDoc.name, schema: OrderDocSchema },
+      { name: User.name, schema: UserSchema },
+      { name: InventoryItem.name, schema: InventoryItemSchema },
+      { name: Product.name, schema: ProductSchema },
+      { name: ReviewDoc.name, schema: ReviewDocSchema },
+      { name: PaymentDoc.name, schema: PaymentDocSchema },
+      { name: SaleEvent.name, schema: SaleEventSchema },
+      { name: Coupon.name, schema: CouponSchema },
+    ]),
+  ],
+  controllers: [AdminAuthController, AdminController],
+  providers: [AdminService, StaffGuard],
+})
+export class AdminHttpModule {}

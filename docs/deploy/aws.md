@@ -125,6 +125,22 @@ Repo → Settings → Environments → **`production`** → _Required reviewers_
    cd /opt/eswear && docker compose run --rm api seed
    ```
 
+## 5b. Admin portal (first deploy)
+
+The portal is at `https://eswear.in/admin` (staff sign in with email + password, not phone OTP).
+Create the first super admin on the server; it prints a temporary password once:
+
+```bash
+cd /opt/eswear && docker compose run --rm api node dist/scripts/create-staff.js \
+  --email owner@eswear.in --name "Owner" --role super_admin
+```
+
+After that, add and manage everyone else from **Staff** in the portal. Roles:
+
+- **Admin**: dashboard counts, orders (no amounts), customers (no spend), inventory, reviews.
+- **Super admin**: all of the above plus revenue, order amounts and payments, refunds, the launch sale,
+  coupons, staff accounts and the audit log. The API enforces this, not just the screens.
+
 ## 6. Live integrations
 
 - **Razorpay (Live):** webhook `https://api.eswear.in/v1/webhooks/razorpay` with `RAZORPAY_WEBHOOK_SECRET`; events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`. Delete the ngrok webhook.
