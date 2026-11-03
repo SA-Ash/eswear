@@ -7,7 +7,7 @@
  *
  * An invite link is emailed: the person confirms their address and chooses a
  * password (with confirmation). --print-link also prints it (only if email can't reach them).
- * On the server: docker compose run --rm api node dist/scripts/create-staff.js --email … --role …
+ * On the server: docker compose exec api node dist/scripts/create-staff.js --email … --role …
  */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";

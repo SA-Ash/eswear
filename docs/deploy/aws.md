@@ -132,7 +132,7 @@ that address (Resend must be working), and its owner opens it, confirms the addr
 (typed twice):
 
 ```bash
-cd /opt/eswear && docker compose run --rm api node dist/scripts/create-staff.js \
+cd /opt/eswear && docker compose exec api node dist/scripts/create-staff.js \
   --email owner@eswear.in --name "Owner" --role super_admin
 ```
 
@@ -157,15 +157,15 @@ After that, add and manage everyone else from **Staff** in the portal. Roles:
 
 All commands run in `/opt/eswear`.
 
-| Task             | Command                                                                                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Logs             | `docker compose logs -f api worker` (or `web`, `caddy`)                                                                                   |
-| Status           | `docker compose ps`                                                                                                                       |
-| Restart one part | `docker compose restart api`                                                                                                              |
-| Ops scripts      | `docker compose run --rm api node dist/scripts/<script>.js …` (`refund:manual`, `stock:adjust`, `reviews:moderate`… see `docs/runbooks/`) |
-| Roll back        | `./deploy.sh <previous commit>` (list in `.deploy-history`)                                                                               |
-| Change a setting | edit `.env.production`, then `docker compose up -d`                                                                                       |
-| Server updates   | monthly: `sudo dnf upgrade -y && sudo reboot` (containers restart on their own)                                                           |
+| Task             | Command                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logs             | `docker compose logs -f api worker` (or `web`, `caddy`)                                                                                                     |
+| Status           | `docker compose ps`                                                                                                                                         |
+| Restart one part | `docker compose restart api`                                                                                                                                |
+| Ops scripts      | `docker compose exec api node dist/scripts/<script>.js …` (runs in the live container; `docker compose run` would start the stale local `production` image) |
+| Roll back        | `./deploy.sh <previous commit>` (list in `.deploy-history`)                                                                                                 |
+| Change a setting | edit `.env.production`, then `docker compose up -d`                                                                                                         |
+| Server updates   | monthly: `sudo dnf upgrade -y && sudo reboot` (containers restart on their own)                                                                             |
 
 **Backups:** the database is Atlas (enable backups on the paid tiers; see `docs/runbooks/backup-restore.md`). The server itself holds no data worth keeping besides Redis queues, which can be rebuilt, and Caddy's certificates, which are reissued automatically. Taking an EBS snapshot before big changes is still cheap insurance.
 
@@ -177,5 +177,5 @@ On `https://eswear.in`:
 2. Add a Shield Boxer Brief: it shows ₹899, free delivery, no COD option.
 3. Pay with **UPI QR**, then another order with a **card**. Both show **Paid**; the confirmation email arrives; `docker compose logs api` shows the Razorpay webhook `200`.
 4. In `/admin/orders`, mark one test order **shipped** then **delivered** (the emails arrive), and cancel the other (refund starts; the "cancelled" email arrives).
-5. Refund one payment (`docker compose run --rm api node dist/scripts/manual-refund.js --order ES-… --amount 899 --reason "launch test"`); `refund.processed` arrives.
+5. Refund one payment (`docker compose exec api node dist/scripts/manual-refund.js --order ES-… --amount 899 --reason "launch test"`); `refund.processed` arrives.
 6. Contact form and newsletter emails arrive.
