@@ -88,7 +88,13 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   // Public pages: no portal session needed.
-  const onLogin = pathname === "/admin/login" || pathname === "/admin/request-access";
+  const onLogin = [
+    "/admin/login",
+    "/admin/request-access",
+    "/admin/verify",
+    "/admin/set-password",
+    "/admin/forgot-password",
+  ].includes(pathname);
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
 

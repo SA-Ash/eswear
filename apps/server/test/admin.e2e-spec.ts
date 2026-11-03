@@ -13,9 +13,24 @@ import {
   useTestEnv,
   waitFor,
 } from "./support/create-test-app";
-import { client, type Client, otpFor, signedInClient } from "./support/users";
+import { client, type Client, signedInClient } from "./support/users";
 
 const BLK = briefSku(5, "black", "M");
+/** The token from the newest portal link emailed to `to` (and forgets those emails). */
+async function linkFor(to: string): Promise<string> {
+  const find = () =>
+    MemoryInbox.sent
+      .filter((s) => s.channel === "email" && s.message.to === to)
+      .map((s) => /\/admin\/[a-z-]+\?token=([\w-]+)/.exec((s.message as { text?: string }).text ?? "")?.[1])
+      .filter(Boolean)
+      .at(-1);
+  await waitFor(() => !!find());
+  const token = find()!;
+  MemoryInbox.sent = MemoryInbox.sent.filter(
+    (s) => !(s.message.to === to && /token=/.test((s.message as { text?: string }).text ?? "")),
+  );
+  return token;
+}
 const mailTo = (to: string, subject: RegExp) =>
   MemoryInbox.sent.filter(
     (s) =>
@@ -30,7 +45,7 @@ describe("admin portal", () => {
   let orderId: string;
   const pw = { super: "super-secret-pass", admin: "admin-secret-pass" };
 
-  // Sign-in is password + emailed code; sessions are reused per email+password
+  // Sign-in is password + emailed link; sessions are reused per email+password
   // (each sign-in sends a code, and codes per address are rate limited).
   const sessions = new Map<string, Client>();
   const login = async (email: string, password: string) => {
@@ -39,9 +54,9 @@ describe("admin portal", () => {
     if (cached && (await cached.get("/admin/auth/me")).status === 200) return cached;
     const c = client(t);
     const step1 = await c.post("/admin/auth/login", { email, password }).expect(200);
-    expect(step1.body).toMatchObject({ codeSent: true });
+    expect(step1.body).toMatchObject({ linkSent: true });
     expect(step1.body.email).not.toBe(email); // masked
-    await c.post("/admin/auth/login/verify", { code: await otpFor(email) }).expect(200);
+    await c.post("/admin/auth/link", { token: await linkFor(email) }).expect(200);
     sessions.set(key, c);
     return c;
   };
@@ -93,22 +108,93 @@ describe("admin portal", () => {
     expect(a.body.message).toBe(b.body.message);
   });
 
-  it("sign-in needs the emailed code: a password alone gives no session", async () => {
+  it("sign-in needs the emailed link: a password alone gives no session", async () => {
     await staffWithPassword("twofa@eswear.test", "twofa-secret-pass");
     const c = client(t);
-    await c.post("/admin/auth/login/verify", { code: "123456" }).expect(401); // no pending sign-in
     await c
       .post("/admin/auth/login", { email: "twofa@eswear.test", password: "twofa-secret-pass" })
       .expect(200);
     await c.get("/admin/dashboard").expect(401); // not signed in yet
-    const code = await otpFor("twofa@eswear.test");
-    const wrong = code === "000000" ? "111111" : "000000";
-    await c.post("/admin/auth/login/verify", { code: wrong }).expect(400);
-    await c.post("/admin/auth/login/verify", { code: "12ab" }).expect(400);
-    await c.post("/admin/auth/login/verify", { code }).expect(200);
+    const token = await linkFor("twofa@eswear.test");
+    await c.post("/admin/auth/link", { token: "x".repeat(43) }).expect(400);
+    await c.post("/admin/auth/link", { token: "bad token!" }).expect(400);
+    // The link signs in whichever browser opens it (e.g. the phone's mail app) …
+    const phone = client(t);
+    const r = await phone.post("/admin/auth/link", { token }).expect(200);
+    expect(r.body).toMatchObject({ kind: "login", email: "twofa@eswear.test" });
+    await phone.get("/admin/dashboard").expect(200);
+    // … once.
+    await c.post("/admin/auth/link", { token }).expect(400);
+    // The password browser can ask for a new link.
+    await c.post("/admin/auth/login/resend").expect(200);
+    await c.post("/admin/auth/link", { token: await linkFor("twofa@eswear.test") }).expect(200);
     await c.get("/admin/dashboard").expect(200);
-    // A code works once, and only in the browser that entered the password.
-    await client(t).post("/admin/auth/login/verify", { code }).expect(401);
+    await client(t).post("/admin/auth/login/resend").expect(401); // no password entered here
+  });
+
+  it("invites: no password is ever shown; the person sets one (twice) from the emailed link", async () => {
+    const owner = await login("owner@eswear.test", pw.super);
+    const created = (
+      await owner
+        .post("/admin/staff", { email: "invitee@eswear.test", name: "Invitee", role: "admin" })
+        .expect(201)
+    ).body;
+    expect(created).toEqual({
+      staff: expect.objectContaining({ email: "invitee@eswear.test" }),
+      inviteSent: true,
+    });
+    expect(JSON.stringify(created)).not.toMatch(/token|password/i);
+    const token = await linkFor("invitee@eswear.test");
+    const c = client(t);
+    const mismatch = await c
+      .post("/admin/auth/password/set", {
+        token,
+        password: "invitee-pass-1",
+        confirmPassword: "invitee-pass-2",
+      })
+      .expect(400);
+    expect(mismatch.body.fields.confirmPassword).toMatch(/don't match/);
+    await c
+      .post("/admin/auth/password/set", { token, password: "short", confirmPassword: "short" })
+      .expect(400);
+    const me = await c
+      .post("/admin/auth/password/set", {
+        token,
+        password: "invitee-pass-1",
+        confirmPassword: "invitee-pass-1",
+      })
+      .expect(200);
+    expect(me.body).toMatchObject({ email: "invitee@eswear.test", role: "admin" });
+    await c.get("/admin/dashboard").expect(200);
+    await client(t)
+      .post("/admin/auth/password/set", {
+        token,
+        password: "invitee-pass-9",
+        confirmPassword: "invitee-pass-9",
+      })
+      .expect(400); // used
+    await login("invitee@eswear.test", "invitee-pass-1");
+  });
+
+  it("forgot password: same reply for anyone; a reset link ends old sessions", async () => {
+    await staffWithPassword("forgetful@eswear.test", "forgetful-pass-1");
+    const old = await login("forgetful@eswear.test", "forgetful-pass-1");
+    await client(t).post("/admin/auth/password/forgot", { email: "nobody@eswear.test" }).expect(202);
+    await client(t).post("/admin/auth/password/forgot", { email: "Forgetful@eswear.test" }).expect(202);
+    const token = await linkFor("forgetful@eswear.test");
+    const c = client(t);
+    await c
+      .post("/admin/auth/password/set", {
+        token,
+        password: "forgetful-pass-2",
+        confirmPassword: "forgetful-pass-2",
+      })
+      .expect(200);
+    await old.get("/admin/dashboard").expect(401);
+    await client(t)
+      .post("/admin/auth/login", { email: "forgetful@eswear.test", password: "forgetful-pass-1" })
+      .expect(401);
+    await login("forgetful@eswear.test", "forgetful-pass-2");
   });
 
   it("locks an email after 5 wrong passwords, known or not", async () => {
@@ -133,14 +219,9 @@ describe("admin portal", () => {
     expect(r.status).toBe(400); // operators stripped → {} → fails validation, never reaches Mongo
   });
 
-  it("changing your email needs your password and a code from both the old and the new address", async () => {
+  it("changing your email needs your password and a link opened from both the old and the new address", async () => {
     await staffWithPassword("mover@eswear.test", "mover-secret-pass");
     const me = await login("mover@eswear.test", "mover-secret-pass");
-    const second = client(t); // a second browser, signed in separately
-    await second
-      .post("/admin/auth/login", { email: "mover@eswear.test", password: "mover-secret-pass" })
-      .expect(200);
-    await second.post("/admin/auth/login/verify", { code: await otpFor("mover@eswear.test") }).expect(200);
 
     await me.post("/admin/auth/email", { newEmail: "moved@eswear.test", password: "wrong" }).expect(400);
     await me
@@ -150,17 +231,20 @@ describe("admin portal", () => {
       .post("/admin/auth/email", { newEmail: "Moved@Eswear.test", password: "mover-secret-pass" })
       .expect(200);
     expect(start.body).toMatchObject({ next: "moved@eswear.test" });
-    const currentCode = await otpFor("mover@eswear.test");
-    const newCode = await otpFor("moved@eswear.test");
-    // Both codes are needed; swapping them fails.
-    await me.post("/admin/auth/email/confirm", { currentCode: newCode, newCode: currentCode }).expect(400);
-    const done = await me.post("/admin/auth/email/confirm", { currentCode, newCode }).expect(200);
-    expect(done.body).toEqual({ email: "moved@eswear.test" });
+    const current = await linkFor("mover@eswear.test");
+    const next = await linkFor("moved@eswear.test");
 
-    // This browser stays in with the new email; every other session ended.
-    expect((await me.get("/admin/auth/me").expect(200)).body.email).toBe("moved@eswear.test");
-    await second.get("/admin/dashboard").expect(401);
-    // The old address is told.
+    // One side alone changes nothing.
+    const half = await client(t).post("/admin/auth/link", { token: next }).expect(200);
+    expect(half.body).toEqual({ kind: "email_change", done: false, email: "moved@eswear.test" });
+    expect((await me.get("/admin/auth/me").expect(200)).body.email).toBe("mover@eswear.test");
+    await client(t).post("/admin/auth/link", { token: next }).expect(400); // used
+
+    const done = await client(t).post("/admin/auth/link", { token: current }).expect(200);
+    expect(done.body).toEqual({ kind: "email_change", done: true, email: "moved@eswear.test" });
+
+    // Every session ended; the old address is told.
+    await me.get("/admin/dashboard").expect(401);
     await waitFor(() =>
       MemoryInbox.sent.some(
         (m) =>
@@ -169,17 +253,11 @@ describe("admin portal", () => {
           /email was changed/.test((m.message as { subject?: string }).subject ?? ""),
       ),
     );
-    // Sign-in now uses the new address (and its code goes there).
+    // Sign-in now uses the new address (and its link goes there).
     await client(t)
       .post("/admin/auth/login", { email: "mover@eswear.test", password: "mover-secret-pass" })
       .expect(401);
-    const c = client(t);
-    await c
-      .post("/admin/auth/login", { email: "moved@eswear.test", password: "mover-secret-pass" })
-      .expect(200);
-    await c.post("/admin/auth/login/verify", { code: await otpFor("moved@eswear.test") }).expect(200);
-    // A finished change can't be replayed.
-    await me.post("/admin/auth/email/confirm", { currentCode, newCode }).expect(400);
+    await login("moved@eswear.test", "mover-secret-pass");
   });
 
   it("admin: operations without any money; finance and staff are 403", async () => {
@@ -272,8 +350,14 @@ describe("admin portal", () => {
     const created = (
       await owner.post("/admin/staff", { email: "new@eswear.test", name: "New", role: "admin" }).expect(201)
     ).body;
-    expect(created.password).toMatch(/^\w{4}-\w{4}-\w{4}-\w{4}$/);
-    const fresh = await login("new@eswear.test", created.password);
+    const fresh = client(t);
+    await fresh
+      .post("/admin/auth/password/set", {
+        token: await linkFor("new@eswear.test"),
+        password: "new-person-pass",
+        confirmPassword: "new-person-pass",
+      })
+      .expect(200);
     await fresh.get("/admin/dashboard").expect(200);
 
     // Deactivating ends their session at once.
@@ -415,10 +499,7 @@ describe("admin portal", () => {
       .post("/admin/auth/password", { currentPassword: pw.admin, newPassword: "another-pass-1" })
       .expect(204);
     await ops.get("/admin/dashboard").expect(401);
-    await client(t)
-      .post("/admin/auth/login", { email: "ops@eswear.test", password: "another-pass-1" })
-      .expect(200);
-    await otpFor("ops@eswear.test"); // consume that code
+    await login("ops@eswear.test", "another-pass-1");
   });
 
   it("access requests: anyone can ask; super admins are emailed, approve with a role or decline", async () => {
@@ -459,7 +540,16 @@ describe("admin portal", () => {
       await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(201)
     ).body;
     expect(approved.staff).toMatchObject({ email: "packer@eswear.test", role: "admin" });
-    await (await login("packer@eswear.test", approved.password)).get("/admin/dashboard").expect(200);
+    expect(approved).not.toHaveProperty("password");
+    const packerBrowser = client(t);
+    await packerBrowser
+      .post("/admin/auth/password/set", {
+        token: await linkFor("packer@eswear.test"),
+        password: "packer-pass-12",
+        confirmPassword: "packer-pass-12",
+      })
+      .expect(200);
+    await packerBrowser.get("/admin/dashboard").expect(200);
     await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(409);
 
     await owner.post(`/admin/staff/requests/${temp.id}/decline`).expect(204);

@@ -13,9 +13,8 @@ export default function AdminAccount() {
   const [form, setForm] = useState({ current: "", next: "", again: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // Email change: password + new address, then a code from each address.
-  const [mail, setMail] = useState({ newEmail: "", password: "", currentCode: "", newCode: "" });
-  const [mailStep, setMailStep] = useState<{ current: string; next: string } | null>(null);
+  // Email change: password + new address → a link to each address; both must be opened.
+  const [mail, setMail] = useState({ newEmail: "", password: "" });
   const [mailMsg, setMailMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [mailBusy, setMailBusy] = useState(false);
 
@@ -24,26 +23,12 @@ export default function AdminAccount() {
     setMailBusy(true);
     setMailMsg(null);
     try {
-      if (!mailStep) {
-        const r = await adminApi.post<{ current: string; next: string }>("/auth/email", {
-          newEmail: mail.newEmail,
-          password: mail.password,
-        });
-        setMailStep(r.data);
-        setMail({ ...mail, password: "" });
-      } else {
-        const r = await adminApi.post<{ email: string }>("/auth/email/confirm", {
-          currentCode: mail.currentCode,
-          newCode: mail.newCode,
-        });
-        setMailMsg({
-          kind: "ok",
-          text: `Your email is now ${r.data.email}. Other sessions were signed out.`,
-        });
-        setMailStep(null);
-        setMail({ newEmail: "", password: "", currentCode: "", newCode: "" });
-        setTimeout(() => window.location.reload(), 1200);
-      }
+      const r = await adminApi.post<{ current: string; next: string }>("/auth/email", mail);
+      setMailMsg({
+        kind: "ok",
+        text: `We sent a link to ${r.data.current} and one to ${r.data.next}. Open both within 30 minutes; then sign in with the new email.`,
+      });
+      setMail({ newEmail: "", password: "" });
     } catch (err) {
       setMailMsg({ kind: "error", text: errorMessage(err) });
     } finally {
@@ -79,80 +64,33 @@ export default function AdminAccount() {
         <Card title="Change email">
           <form onSubmit={changeEmail} className="space-y-4">
             {mailMsg && <Notice kind={mailMsg.kind}>{mailMsg.text}</Notice>}
-            {!mailStep ? (
-              <>
-                <Field label="New email">
-                  <input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={mail.newEmail}
-                    onChange={(e) => setMail({ ...mail, newEmail: e.target.value })}
-                    className={inputClass}
-                  />
-                </Field>
-                <Field label="Your password">
-                  <input
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    value={mail.password}
-                    onChange={(e) => setMail({ ...mail, password: e.target.value })}
-                    className={inputClass}
-                  />
-                </Field>
-                <Button type="submit" disabled={mailBusy}>
-                  {mailBusy ? "Sending codes…" : "Send codes"}
-                </Button>
-                <p className="text-[11px] text-muted">
-                  We email a code to your current address and another to the new one. You need both.
-                </p>
-              </>
-            ) : (
-              <>
-                <Field label={`Code sent to ${mailStep.current} (current)`}>
-                  <input
-                    required
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    value={mail.currentCode}
-                    onChange={(e) => setMail({ ...mail, currentCode: e.target.value.replace(/\D/g, "") })}
-                    className={`${inputClass} font-mono tracking-[0.3em]`}
-                  />
-                </Field>
-                <Field label={`Code sent to ${mailStep.next} (new)`}>
-                  <input
-                    required
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    value={mail.newCode}
-                    onChange={(e) => setMail({ ...mail, newCode: e.target.value.replace(/\D/g, "") })}
-                    className={`${inputClass} font-mono tracking-[0.3em]`}
-                  />
-                </Field>
-                <div className="flex gap-2">
-                  <Button
-                    type="submit"
-                    disabled={mailBusy || mail.currentCode.length !== 6 || mail.newCode.length !== 6}
-                  >
-                    {mailBusy ? "Checking…" : "Change email"}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setMailStep(null);
-                      setMailMsg(null);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-                <p className="text-[11px] text-muted">Codes expire in 10 minutes.</p>
-              </>
-            )}
+            <Field label="New email">
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={mail.newEmail}
+                onChange={(e) => setMail({ ...mail, newEmail: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Your password">
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={mail.password}
+                onChange={(e) => setMail({ ...mail, password: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Button type="submit" disabled={mailBusy}>
+              {mailBusy ? "Sending links…" : "Send confirmation links"}
+            </Button>
+            <p className="text-[11px] text-muted">
+              A link goes to your current address and one to the new address. The email only changes once both
+              are opened.
+            </p>
           </form>
         </Card>
         <Card title="Change password">

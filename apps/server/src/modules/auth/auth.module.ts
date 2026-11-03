@@ -25,6 +25,6 @@ import { TokensService } from "./tokens.service";
     { provide: GOOGLE_VERIFIER, useClass: GoogleIdTokenVerifier },
     { provide: MSG91_VERIFIER, useClass: Msg91WidgetVerifier },
   ],
-  exports: [AuthService, TokensService, SessionsService, SessionGuard, OptionalSessionGuard, OtpService],
+  exports: [AuthService, TokensService, SessionsService, SessionGuard, OptionalSessionGuard],
 })
 export class AuthModule {}

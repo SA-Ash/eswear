@@ -21,6 +21,7 @@ import {
 import { OrderArchive, OrderArchiveSchema } from "./order-archive.schema";
 import { OrderRecordsService } from "./order-records.service";
 import { StaffAuthService } from "./staff-auth.service";
+import { StaffLinksService } from "./staff-links.service";
 import { StaffGuard } from "./staff.guard";
 import { StaffService } from "./staff.service";
 
@@ -34,8 +35,8 @@ import { StaffService } from "./staff.service";
       { name: StaffAccessRequest.name, schema: StaffAccessRequestSchema },
     ]),
   ],
-  providers: [StaffService],
-  exports: [StaffService],
+  providers: [StaffService, StaffLinksService],
+  exports: [StaffService, StaffLinksService],
 })
 export class StaffModule {}
 

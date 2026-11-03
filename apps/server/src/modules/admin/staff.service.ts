@@ -9,6 +9,7 @@ import { AppException } from "../../common/errors/app.exception";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config";
 import { hashPassword, verifyPassword } from "../auth/password";
 import { NotificationsService } from "../notifications/notifications.service";
+import { StaffLinksService } from "./staff-links.service";
 import {
   type AccessRequestStatus,
   AdminAudit,
@@ -58,11 +59,17 @@ export class StaffService {
     @InjectModel(AdminAudit.name) private readonly audits: Model<AdminAudit>,
     @InjectModel(StaffAccessRequest.name) private readonly requests: Model<StaffAccessRequest>,
     private readonly notifications: NotificationsService,
+    private readonly links: StaffLinksService,
     @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   // ── Accounts ──
 
+  /**
+   * New account. Normally there's no password yet: an invite link goes to the
+   * email, and its owner confirms the address and chooses a password
+   * (setPasswordWithLink). `password` is only for tests / `--password` in the script.
+   */
   async create(input: { email: string; name: string; role: StaffRole; password?: string }, by?: string) {
     const email = input.email.trim().toLowerCase();
     if (await this.staff.exists({ email })) {
@@ -75,16 +82,60 @@ export class StaffService {
         },
       );
     }
-    const password = input.password ?? generatePassword();
-    this.checkStrength(password);
+    if (input.password) this.checkStrength(input.password);
     const doc = await this.staff.create({
       email,
       name: input.name.trim(),
       role: input.role,
-      passwordHash: await hashPassword(password),
+      // No usable password until the invite is accepted.
+      passwordHash: await hashPassword(input.password ?? generatePassword() + generatePassword()),
       ...(by ? { createdBy: new Types.ObjectId(by) } : {}),
     });
-    return { staff: staffView(doc.toObject() as StaffRecord), password };
+    const s = doc.toObject() as StaffRecord;
+    const inviteUrl = input.password ? null : await this.sendLink(s, "invite");
+    return { staff: staffView(s), inviteSent: !input.password, inviteUrl };
+  }
+
+  /** Emails a one-time link of `purpose` to the account's address. */
+  private sendLink(s: StaffRecord, purpose: "invite" | "reset") {
+    return this.links.send(
+      { purpose, staffId: s._id.toString(), email: s.email, v: s.sessionVersion ?? 0 },
+      s.name,
+    );
+  }
+
+  /** Public "forgot password": a reset link if the account exists and is active. Same reply either way. */
+  async requestPasswordReset(emailRaw: string) {
+    const s = await this.staff.findOne({ email: emailRaw.trim().toLowerCase() }).lean<StaffRecord>();
+    if (s?.active) await this.sendLink(s, "reset");
+  }
+
+  /**
+   * Invite / reset link → the new password. Confirms the email, ends every
+   * other session, and returns the account (the caller signs this browser in).
+   */
+  async setPasswordWithLink(token: string, password: string): Promise<StaffRecord> {
+    this.checkStrength(password);
+    const link = await this.links.consume(token, ["invite", "reset"]);
+    const s = await this.staff.findById(link.staffId).lean<StaffRecord>();
+    if (!s || !s.active || s.email !== link.email || (s.sessionVersion ?? 0) !== link.v) {
+      throw new AppException(
+        ErrorCode.TOKEN_INVALID,
+        HttpStatus.BAD_REQUEST,
+        "This link is no longer valid. Ask for a new one.",
+      );
+    }
+    const now = new Date();
+    return (await this.staff
+      .findByIdAndUpdate(
+        s._id,
+        {
+          $set: { passwordHash: await hashPassword(password), emailVerifiedAt: s.emailVerifiedAt ?? now },
+          $inc: { sessionVersion: 1 },
+        },
+        { new: true },
+      )
+      .lean<StaffRecord>())!;
   }
 
   list() {
@@ -122,15 +173,24 @@ export class StaffService {
     return staffView(doc!);
   }
 
-  /** Super admin resets someone's password: a new temporary one, their sessions end. */
+  /**
+   * Super admin resets someone's password: the old one stops working and their
+   * sessions end at once; a reset link goes to their email (nobody else sees a password).
+   */
   async resetPassword(id: string) {
     await this.get(id);
-    const password = generatePassword();
-    await this.staff.updateOne(
-      { _id: id },
-      { $set: { passwordHash: await hashPassword(password) }, $inc: { sessionVersion: 1 } },
-    );
-    return { password };
+    const s = (await this.staff
+      .findByIdAndUpdate(
+        id,
+        {
+          $set: { passwordHash: await hashPassword(generatePassword() + generatePassword()) },
+          $inc: { sessionVersion: 1 },
+        },
+        { new: true },
+      )
+      .lean<StaffRecord>())!;
+    await this.sendLink(s, "reset");
+    return { sent: true, email: s.email };
   }
 
   async changeOwnPassword(id: string, current: string, next: string) {
@@ -199,7 +259,7 @@ export class StaffService {
     return this.requests.countDocuments({ status: "pending" });
   }
 
-  /** Approve: creates the account with `role` and returns its one-time password. */
+  /** Approve: creates the account with `role` and emails its invite link. */
   async approveRequest(id: string, role: StaffRole, by: StaffUser) {
     const r = await this.pendingRequest(id);
     const created = await this.create({ email: r.email, name: r.name, role }, by.id);

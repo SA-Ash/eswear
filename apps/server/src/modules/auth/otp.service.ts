@@ -14,20 +14,6 @@ export const OTP_MAX_ATTEMPTS = 3;
 export const OTP_SENDS_PER_TARGET = 3;
 export const OTP_SEND_WINDOW_SEC = 10 * 60;
 
-/** Admin portal codes (email only): sign-in, and both sides of an email change. */
-export type StaffOtpPurpose = "staff_login" | "staff_email_current" | "staff_email_new";
-type AnyOtpPurpose = OtpPurpose | StaffOtpPurpose;
-
-const TEMPLATE_FOR = {
-  signup: "otp.signup",
-  reset: "otp.reset",
-  contact: "otp.contact",
-  login: "otp.login",
-  staff_login: "otp.staff_login",
-  staff_email_current: "otp.staff_email_current",
-  staff_email_new: "otp.staff_email_new",
-} as const;
-
 export interface OtpTarget {
   kind: "email" | "phone";
   /** Normalized: lower-cased email or E.164 phone. */
@@ -48,7 +34,7 @@ export class OtpService {
   ) {}
 
   async send(
-    purpose: AnyOtpPurpose,
+    purpose: OtpPurpose,
     target: OtpTarget,
     via: "sms" | "whatsapp" = "sms",
   ): Promise<{ channel: Channel }> {
@@ -78,7 +64,9 @@ export class OtpService {
     const channel: Channel = target.kind === "email" ? "email" : via;
     await this.notifications.send({
       to: target.kind === "email" ? { email: target.value } : { phone: target.value },
-      template: TEMPLATE_FOR[purpose],
+      template: (
+        { signup: "otp.signup", reset: "otp.reset", contact: "otp.contact", login: "otp.login" } as const
+      )[purpose],
       channels: [channel],
       data: { code, expiresInMinutes: OTP_TTL_SEC / 60 },
       critical: true,
@@ -87,7 +75,7 @@ export class OtpService {
   }
 
   /** Consumes the code if right. Wrong: OTP_INVALID (attempts left), then OTP_TOO_MANY_ATTEMPTS. */
-  async verify(purpose: AnyOtpPurpose, target: OtpTarget, code: string): Promise<void> {
+  async verify(purpose: OtpPurpose, target: OtpTarget, code: string): Promise<void> {
     const key = this.key(purpose, target.value);
     // Count the attempt atomically before comparing, so parallel guesses can't exceed the limit.
     const [[, attempts], [, hash]] = (await this.redis.client
@@ -118,11 +106,11 @@ export class OtpService {
     throw new AppException(ErrorCode.OTP_INVALID, HttpStatus.BAD_REQUEST, message, { code: message });
   }
 
-  private key(purpose: AnyOtpPurpose, target: string) {
+  private key(purpose: OtpPurpose, target: string) {
     return this.redis.key("otp", purpose, target);
   }
 
-  private hash(purpose: AnyOtpPurpose, target: string, code: string) {
+  private hash(purpose: OtpPurpose, target: string, code: string) {
     return createHmac("sha256", this.cfg.JWT_SIGNUP_SECRET)
       .update(`${purpose}:${target}:${code}`)
       .digest("hex");

@@ -46,3 +46,75 @@ export const staffEmailChanged: NotificationTemplate<StaffEmailChangedData> = {
     }),
   }),
 };
+
+/** What a portal link does (one template, worded per purpose). */
+export type StaffLinkPurpose = "login" | "invite" | "reset" | "email_current" | "email_new";
+
+export interface StaffLinkData {
+  purpose: StaffLinkPurpose;
+  name: string;
+  url: string;
+  /** "15 minutes", "3 days". */
+  expiresIn: string;
+  /** Email change: the address being moved to. */
+  newEmail?: string;
+}
+
+const LINK_COPY: Record<
+  StaffLinkPurpose,
+  (d: StaffLinkData) => { subject: string; heading: string; lead: string; cta: string }
+> = {
+  login: () => ({
+    subject: "Your SWEAR admin portal sign-in link",
+    heading: "Sign in to the admin portal",
+    lead: "Someone (hopefully you) entered your password on the SWEAR admin portal. Open this link to finish signing in.",
+    cta: "Sign in",
+  }),
+  invite: () => ({
+    subject: "You're invited to the SWEAR admin portal",
+    heading: "Set up your admin portal account",
+    lead: "An account was created for you on the SWEAR admin portal. Open this link to confirm your email and choose your password.",
+    cta: "Set your password",
+  }),
+  reset: () => ({
+    subject: "Reset your SWEAR admin portal password",
+    heading: "Choose a new password",
+    lead: "A password reset was asked for your SWEAR admin portal account. Open this link to choose a new password.",
+    cta: "Choose a new password",
+  }),
+  email_current: (d) => ({
+    subject: "Confirm changing your SWEAR admin portal email",
+    heading: "Confirm your email change",
+    lead: `You asked to change your admin portal email to ${d.newEmail}. Open this link to confirm from this (current) address. The new address gets its own link; both are needed.`,
+    cta: "Confirm the change",
+  }),
+  email_new: () => ({
+    subject: "Confirm your new SWEAR admin portal email",
+    heading: "Confirm your new email",
+    lead: "This address was entered as the new email for a SWEAR admin portal account. Open this link to confirm it. The current address gets its own link; both are needed.",
+    cta: "Confirm this email",
+  }),
+};
+
+/** Magic links for the admin portal (sign-in, invite, password reset, email change). */
+export const staffLink: NotificationTemplate<StaffLinkData> = {
+  category: "transactional",
+  email: (d) => {
+    const c = LINK_COPY[d.purpose](d);
+    const warn =
+      "If you didn't ask for this, ignore this email and tell a super admin. Never forward this link.";
+    return {
+      subject: c.subject,
+      text: `Hi ${d.name},\n\n${c.lead}\n\n${d.url}\n\nThe link works once and expires in ${d.expiresIn}.\n\n${warn}`,
+      html: emailLayout({
+        preheader: c.lead,
+        heading: c.heading,
+        bodyHtml: `<p style="margin:0 0 12px">Hi ${escapeHtml(d.name)},</p>
+<p style="margin:0 0 20px">${escapeHtml(c.lead)}</p>
+<p style="margin:0 0 20px"><a href="${escapeHtml(d.url)}" style="display:inline-block;background:#1c1c1a;color:#ffffff;padding:12px 20px;text-decoration:none;font-size:13px">${escapeHtml(c.cta)}</a></p>
+<p style="margin:0 0 12px;color:#6e6d68;font-size:12px">The link works once and expires in ${escapeHtml(d.expiresIn)}.</p>
+<p style="margin:0;color:#b04a2f;font-size:12px">${escapeHtml(warn)}</p>`,
+      }),
+    };
+  },
+};

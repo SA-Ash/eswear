@@ -5,7 +5,8 @@
  *   pnpm --filter @eswear/server staff:create -- --email owner@eswear.in --name "Owner" --role super_admin
  *   pnpm --filter @eswear/server staff:create -- --list
  *
- * Without --password a strong temporary one is generated and printed once.
+ * An invite link is emailed: the person confirms their address and chooses a
+ * password (with confirmation). --print-link also prints it (only if email can't reach them).
  * On the server: docker compose run --rm api node dist/scripts/create-staff.js --email … --role …
  */
 import "reflect-metadata";
@@ -37,14 +38,18 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    const { staff: s, password } = await staff.create({
+    const { staff: s, inviteUrl } = await staff.create({
       email,
       name: arg("name") ?? email.split("@")[0]!,
       role,
       password: arg("password"),
     });
     console.warn(`Created ${s.role} ${s.email}`);
-    if (!arg("password")) console.warn(`Temporary password (shown once): ${password}`);
+    if (inviteUrl) {
+      console.warn(`Invite emailed to ${s.email}: they open it, confirm the address and choose a password.`);
+      // Only if email isn't reaching them: hand this to the person yourself (works once, 3 days).
+      if (process.argv.includes("--print-link")) console.warn(`Invite link: ${inviteUrl}`);
+    }
   } finally {
     await app.close();
   }

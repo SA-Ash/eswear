@@ -42,12 +42,24 @@ class RequestsQueryDto extends createZodDto(
   z.object({ status: z.enum(["pending", "approved", "declined"]).default("pending") }),
 ) {}
 class LoginDto extends createZodDto(z.object({ email: z.email(), password: z.string().min(1).max(200) })) {}
-const code = z.string().regex(/^\d{6}$/, "Enter the 6-digit code");
-class LoginCodeDto extends createZodDto(z.object({ code })) {}
+const linkToken = z.string().regex(/^[A-Za-z0-9_-]{30,100}$/, "Invalid link");
+class LinkDto extends createZodDto(z.object({ token: linkToken })) {}
+class ForgotDto extends createZodDto(z.object({ email: z.email().max(200) })) {}
+class SetPasswordDto extends createZodDto(
+  z
+    .object({
+      token: linkToken,
+      password: z.string().min(MIN_PASSWORD, `At least ${MIN_PASSWORD} characters`).max(200),
+      confirmPassword: z.string().max(200),
+    })
+    .refine((b) => b.password === b.confirmPassword, {
+      path: ["confirmPassword"],
+      message: "The passwords don't match",
+    }),
+) {}
 class EmailChangeDto extends createZodDto(
   z.object({ newEmail: z.email().max(200), password: z.string().min(1).max(200) }),
 ) {}
-class EmailConfirmDto extends createZodDto(z.object({ currentCode: code, newCode: code })) {}
 class PasswordDto extends createZodDto(
   z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(MIN_PASSWORD).max(200) }),
 ) {}
@@ -141,7 +153,7 @@ export class AdminAuthController {
     private readonly staffAuth: StaffAuthService,
   ) {}
 
-  /** Step 1: email + password → a code is emailed (the session starts at login/verify). */
+  /** Step 1: email + password → a one-time sign-in link is emailed (the session starts when it's opened). */
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @RateLimit(
@@ -151,29 +163,57 @@ export class AdminAuthController {
   )
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
     const { email } = await this.staffAuth.login(body.email, body.password, res);
-    return { codeSent: true, email };
-  }
-
-  /** Step 2: the 6-digit code from the email. */
-  @Post("login/verify")
-  @HttpCode(HttpStatus.OK)
-  @RateLimit({ key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-verify" })
-  async verifyLogin(
-    @Body() body: LoginCodeDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const s = await this.staffAuth.verifyLogin(req, res, body.code);
-    const me = { id: s._id.toString(), email: s.email, name: s.name, role: s.role };
-    await this.staff.audit(me, "auth.login", "", { ip: req.ip });
-    return me;
+    return { linkSent: true, email };
   }
 
   @Post("login/resend")
   @HttpCode(HttpStatus.OK)
   @RateLimit({ key: "ip", limit: 5, windowSec: 15 * 60, name: "admin-login-resend" })
-  resendLoginCode(@Req() req: Request) {
-    return this.staffAuth.resendLoginCode(req).then(({ email }) => ({ codeSent: true, email }));
+  resendLoginLink(@Req() req: Request) {
+    return this.staffAuth.resendLoginLink(req).then(({ email }) => ({ linkSent: true, email }));
+  }
+
+  /** Opens an emailed sign-in / email-change link (the /admin/verify page posts the token). */
+  @Post("link")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 30, windowSec: 15 * 60, name: "admin-link" })
+  async useLink(@Body() body: LinkDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.staffAuth.useLink(body.token, res);
+    const who = { id: r.staff._id.toString(), email: r.staff.email, name: r.staff.name, role: r.staff.role };
+    if (r.kind === "login") {
+      await this.staff.audit(who, "auth.login", "", { ip: req.ip });
+      return { kind: "login" as const, ...who };
+    }
+    if (r.done) await this.staff.audit(who, "auth.email_changed", r.email);
+    return { kind: "email_change" as const, done: r.done, email: r.email };
+  }
+
+  /** Public "forgot password": same reply whether or not the account exists. */
+  @Post("password/forgot")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RateLimit(
+    { key: "body.email", limit: 3, windowSec: 3600, name: "admin-forgot" },
+    { key: "ip", limit: 10, windowSec: 3600, name: "admin-forgot-ip" },
+  )
+  async forgot(@Body() body: ForgotDto) {
+    await this.staff.requestPasswordReset(body.email);
+    return { received: true };
+  }
+
+  /** Invite / reset link → new password (+ confirmation). Signs this browser in. */
+  @Post("password/set")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 10, windowSec: 15 * 60, name: "admin-set-password" })
+  async setPassword(
+    @Body() body: SetPasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const s = await this.staff.setPasswordWithLink(body.token, body.password);
+    this.staff.setSession(res, s);
+    const me = { id: s._id.toString(), email: s.email, name: s.name, role: s.role };
+    await this.staff.audit(me, "auth.password_set", "", { ip: req.ip });
+    return me;
   }
 
   @Post("logout")
@@ -203,30 +243,15 @@ export class AdminAuthController {
       : me;
   }
 
-  /** Change your email, step 1: password + new address; codes go to both addresses. */
+  /** Change your email: password + new address; a link goes to each address and both must be opened. */
   @Post("email")
   @UseGuards(StaffGuard)
   @HttpCode(HttpStatus.OK)
-  @RateLimit({ key: "user", limit: 5, windowSec: 3600, name: "admin-email-change" })
+  @RateLimit({ key: "ip", limit: 5, windowSec: 3600, name: "admin-email-change" })
   async startEmailChange(@CurrentStaff() me: StaffUser, @Body() body: EmailChangeDto) {
     const r = await this.staffAuth.startEmailChange(me, body.newEmail, body.password);
     await this.staff.audit(me, "auth.email_change_started", r.next);
     return r;
-  }
-
-  /** Step 2: the code from the current address and the code from the new one. */
-  @Post("email/confirm")
-  @UseGuards(StaffGuard)
-  @HttpCode(HttpStatus.OK)
-  @RateLimit({ key: "user", limit: 10, windowSec: 3600, name: "admin-email-confirm" })
-  async confirmEmailChange(
-    @CurrentStaff() me: StaffUser,
-    @Body() body: EmailConfirmDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const r = await this.staffAuth.confirmEmailChange(me, body.currentCode, body.newCode, res);
-    await this.staff.audit({ ...me, email: r.email }, "auth.email_changed", r.email, { from: r.oldEmail });
-    return { email: r.email };
   }
 
   @Post("password")
@@ -457,7 +482,8 @@ export class AdminController {
   async createStaff(@CurrentStaff() me: StaffUser, @Body() body: StaffCreateDto) {
     const r = await this.staff.create(body, me.id);
     await this.staff.audit(me, "staff.create", body.email, { role: body.role });
-    return r;
+    // The invite link only ever goes to the new person's inbox.
+    return { staff: r.staff, inviteSent: r.inviteSent };
   }
 
   @Patch("staff/:id")
@@ -487,7 +513,7 @@ export class AdminController {
   async approve(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ApproveDto) {
     const r = await this.staff.approveRequest(id, body.role, me);
     await this.staff.audit(me, "staff.request_approved", r.staff.email, { role: body.role });
-    return r;
+    return { staff: r.staff, inviteSent: r.inviteSent };
   }
 
   @Post("staff/requests/:id/decline")
