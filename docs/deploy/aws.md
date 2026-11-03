@@ -134,6 +134,11 @@ cd /opt/eswear && docker compose run --rm api node dist/scripts/create-staff.js 
   --email owner@eswear.in --name "Owner" --role super_admin
 ```
 
+Signing in takes the password **and a 6-digit code emailed to that address** (Resend must be working),
+so only someone with access to the inbox gets in. Five wrong passwords lock that email for 15 minutes.
+Staff change their own email in **Your account**: password, then a code from the current address and
+one from the new address; other sessions end and the old address is told.
+
 After that, add and manage everyone else from **Staff** in the portal. Roles:
 
 - **Admin**: dashboard counts, orders (no amounts), customers (no spend), inventory, reviews.

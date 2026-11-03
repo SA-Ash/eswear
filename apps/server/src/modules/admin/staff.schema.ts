@@ -35,6 +35,10 @@ export class Staff {
   @Prop()
   lastLoginAt?: Date;
 
+  /** Set the first time a code sent to `email` was entered (sign-in or email change). */
+  @Prop()
+  emailVerifiedAt?: Date;
+
   @Prop({ type: Types.ObjectId })
   createdBy?: Types.ObjectId;
 

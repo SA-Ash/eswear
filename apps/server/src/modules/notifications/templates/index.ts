@@ -13,7 +13,16 @@ import {
   returnRequested,
   type ReturnMessageData,
 } from "./orders";
-import { otpContact, otpLogin, otpReset, otpSignup, type OtpData } from "./otp";
+import {
+  otpContact,
+  type OtpData,
+  otpLogin,
+  otpReset,
+  otpSignup,
+  otpStaffEmailCurrent,
+  otpStaffEmailNew,
+  otpStaffLogin,
+} from "./otp";
 import {
   contactInternal,
   type ContactInternalData,
@@ -24,7 +33,12 @@ import {
 } from "./support";
 import { accountDeleted, type AccountDeletedData } from "./privacy";
 import { opsAlert, type OpsAlertData } from "./ops";
-import { staffAccessRequest, type StaffAccessRequestData } from "./staff";
+import {
+  staffAccessRequest,
+  type StaffAccessRequestData,
+  staffEmailChanged,
+  type StaffEmailChangedData,
+} from "./staff";
 import { backInStock, type BackInStockData } from "./stock";
 import { refillPaymentFailed, refillReminder, type RefillMessageData } from "./refill";
 import type { NotificationTemplate } from "./template.types";
@@ -35,6 +49,9 @@ export interface TemplateData {
   "otp.reset": OtpData;
   "otp.contact": OtpData;
   "otp.login": OtpData;
+  "otp.staff_login": OtpData;
+  "otp.staff_email_current": OtpData;
+  "otp.staff_email_new": OtpData;
   "order.confirmed": OrderMessageData;
   "order.shipped": OrderMessageData;
   "order.out_for_delivery": OrderMessageData;
@@ -52,6 +69,7 @@ export interface TemplateData {
   "stock.back_in_stock": BackInStockData;
   "ops.alert": OpsAlertData;
   "staff.access_request": StaffAccessRequestData;
+  "staff.email_changed": StaffEmailChangedData;
   "account.deleted": AccountDeletedData;
 }
 
@@ -62,6 +80,9 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "otp.reset": otpReset,
   "otp.contact": otpContact,
   "otp.login": otpLogin,
+  "otp.staff_login": otpStaffLogin,
+  "otp.staff_email_current": otpStaffEmailCurrent,
+  "otp.staff_email_new": otpStaffEmailNew,
   "order.confirmed": orderConfirmed,
   "order.shipped": orderShipped,
   "order.out_for_delivery": orderOutForDelivery,
@@ -79,6 +100,7 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "stock.back_in_stock": backInStock,
   "ops.alert": opsAlert,
   "staff.access_request": staffAccessRequest,
+  "staff.email_changed": staffEmailChanged,
   "account.deleted": accountDeleted,
 };
 

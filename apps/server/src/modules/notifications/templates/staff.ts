@@ -23,3 +23,26 @@ export const staffAccessRequest: NotificationTemplate<StaffAccessRequestData> = 
     }),
   }),
 };
+
+export interface StaffEmailChangedData {
+  name: string;
+  oldEmail: string;
+  newEmail: string;
+  at: string;
+}
+
+/** To the OLD address after a portal email change (both addresses were verified). */
+export const staffEmailChanged: NotificationTemplate<StaffEmailChangedData> = {
+  category: "transactional",
+  email: (d) => ({
+    subject: "Your SWEAR admin portal email was changed",
+    text: `Hi ${d.name},\n\nThe email on your admin portal account was changed from ${d.oldEmail} to ${d.newEmail} (${d.at}).\n\nIf this wasn't you, tell a super admin straight away.`,
+    html: emailLayout({
+      preheader: `Your portal email is now ${d.newEmail}`,
+      heading: "Your portal email was changed",
+      bodyHtml: `<p style="margin:0 0 12px">Hi ${escapeHtml(d.name)},</p>
+<p style="margin:0 0 12px">The email on your admin portal account was changed from <b>${escapeHtml(d.oldEmail)}</b> to <b>${escapeHtml(d.newEmail)}</b> (${escapeHtml(d.at)}).</p>
+<p style="margin:0;color:#b04a2f">If this wasn't you, tell a super admin straight away.</p>`,
+    }),
+  }),
+};

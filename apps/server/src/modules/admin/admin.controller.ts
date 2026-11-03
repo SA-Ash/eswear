@@ -10,17 +10,19 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 import { ORDER_STATUSES } from "@eswear/shared";
 import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
 import { FulfilmentService } from "../orders/fulfilment.service";
 import { AdminService } from "./admin.service";
+import { StaffAuthService } from "./staff-auth.service";
 import { OrderRecordsService } from "./order-records.service";
 import { STAFF_ROLES } from "./staff.schema";
 import { CurrentStaff, StaffGuard, SuperAdminOnly } from "./staff.guard";
@@ -40,6 +42,12 @@ class RequestsQueryDto extends createZodDto(
   z.object({ status: z.enum(["pending", "approved", "declined"]).default("pending") }),
 ) {}
 class LoginDto extends createZodDto(z.object({ email: z.email(), password: z.string().min(1).max(200) })) {}
+const code = z.string().regex(/^\d{6}$/, "Enter the 6-digit code");
+class LoginCodeDto extends createZodDto(z.object({ code })) {}
+class EmailChangeDto extends createZodDto(
+  z.object({ newEmail: z.email().max(200), password: z.string().min(1).max(200) }),
+) {}
+class EmailConfirmDto extends createZodDto(z.object({ currentCode: code, newCode: code })) {}
 class PasswordDto extends createZodDto(
   z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(MIN_PASSWORD).max(200) }),
 ) {}
@@ -128,22 +136,44 @@ class StaffPatchDto extends createZodDto(
 @ApiExcludeController()
 @Controller("admin/auth")
 export class AdminAuthController {
-  constructor(private readonly staff: StaffService) {}
+  constructor(
+    private readonly staff: StaffService,
+    private readonly staffAuth: StaffAuthService,
+  ) {}
 
+  /** Step 1: email + password → a code is emailed (the session starts at login/verify). */
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @RateLimit(
-    { key: "body.email", limit: 10, windowSec: 15 * 60, name: "admin-login" },
+    { key: "body.email", limit: 8, windowSec: 15 * 60, name: "admin-login" },
     { key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-ip" },
+    { key: "ip", limit: 60, windowSec: 24 * 3600, name: "admin-login-ip-day" },
   )
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
-    const s = await this.staff.login(body.email, body.password);
-    this.staff.setSession(res, s);
-    await this.staff.audit(
-      { id: s._id.toString(), email: s.email, name: s.name, role: s.role },
-      "auth.login",
-    );
-    return { id: s._id.toString(), email: s.email, name: s.name, role: s.role };
+    const { email } = await this.staffAuth.login(body.email, body.password, res);
+    return { codeSent: true, email };
+  }
+
+  /** Step 2: the 6-digit code from the email. */
+  @Post("login/verify")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-verify" })
+  async verifyLogin(
+    @Body() body: LoginCodeDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const s = await this.staffAuth.verifyLogin(req, res, body.code);
+    const me = { id: s._id.toString(), email: s.email, name: s.name, role: s.role };
+    await this.staff.audit(me, "auth.login", "", { ip: req.ip });
+    return me;
+  }
+
+  @Post("login/resend")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 5, windowSec: 15 * 60, name: "admin-login-resend" })
+  resendLoginCode(@Req() req: Request) {
+    return this.staffAuth.resendLoginCode(req).then(({ email }) => ({ codeSent: true, email }));
   }
 
   @Post("logout")
@@ -171,6 +201,32 @@ export class AdminAuthController {
     return me.role === "super_admin"
       ? { ...me, pendingRequests: await this.staff.pendingRequestCount() }
       : me;
+  }
+
+  /** Change your email, step 1: password + new address; codes go to both addresses. */
+  @Post("email")
+  @UseGuards(StaffGuard)
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "user", limit: 5, windowSec: 3600, name: "admin-email-change" })
+  async startEmailChange(@CurrentStaff() me: StaffUser, @Body() body: EmailChangeDto) {
+    const r = await this.staffAuth.startEmailChange(me, body.newEmail, body.password);
+    await this.staff.audit(me, "auth.email_change_started", r.next);
+    return r;
+  }
+
+  /** Step 2: the code from the current address and the code from the new one. */
+  @Post("email/confirm")
+  @UseGuards(StaffGuard)
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "user", limit: 10, windowSec: 3600, name: "admin-email-confirm" })
+  async confirmEmailChange(
+    @CurrentStaff() me: StaffUser,
+    @Body() body: EmailConfirmDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.staffAuth.confirmEmailChange(me, body.currentCode, body.newCode, res);
+    await this.staff.audit({ ...me, email: r.email }, "auth.email_changed", r.email, { from: r.oldEmail });
+    return { email: r.email };
   }
 
   @Post("password")

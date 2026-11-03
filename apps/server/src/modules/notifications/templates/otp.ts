@@ -7,7 +7,14 @@ export interface OtpData {
 }
 
 function otpTemplate(
-  purpose: "sign up" | "reset your password" | "verify this contact" | "log in",
+  purpose:
+    | "sign up"
+    | "reset your password"
+    | "verify this contact"
+    | "log in"
+    | "sign in to the SWEAR admin portal"
+    | "confirm changing your admin portal email"
+    | "confirm this as your admin portal email",
   heading: string,
 ): NotificationTemplate<OtpData> {
   const line = (d: OtpData) =>
@@ -46,3 +53,13 @@ export const otpSignup = otpTemplate("sign up", "Your sign-up code");
 export const otpReset = otpTemplate("reset your password", "Reset your password");
 export const otpContact = otpTemplate("verify this contact", "Verify your contact");
 export const otpLogin = otpTemplate("log in", "Your log-in code");
+// Admin portal (email only). Anyone who gets one of these without asking should tell a super admin.
+export const otpStaffLogin = otpTemplate("sign in to the SWEAR admin portal", "Admin portal sign-in code");
+export const otpStaffEmailCurrent = otpTemplate(
+  "confirm changing your admin portal email",
+  "Confirm your email change",
+);
+export const otpStaffEmailNew = otpTemplate(
+  "confirm this as your admin portal email",
+  "Confirm your new email",
+);

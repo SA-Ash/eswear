@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc } from "nestjs-zod";
+import { mongoSanitize } from "./common/http/mongo-sanitize";
 import { APP_CONFIG, type AppConfig } from "./config/app-config";
 
 export const API_PREFIX = "v1";
@@ -36,6 +37,8 @@ export function configureApp(app: NestExpressApplication): AppConfig {
   app.use(cookieParser());
   app.useBodyParser("json", { limit: BODY_LIMIT });
   app.useBodyParser("urlencoded", { limit: BODY_LIMIT, extended: false });
+  // NoSQL injection: no `$operator` / dotted keys reach a handler (webhooks verify raw bodies).
+  app.use(mongoSanitize({ skip: (path) => path.startsWith(`/${API_PREFIX}/webhooks/`) }));
   app.setGlobalPrefix(API_PREFIX, {
     exclude: [
       { path: "health", method: RequestMethod.GET },

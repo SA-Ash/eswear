@@ -912,3 +912,11 @@ Read this, `docs/eswear-backend-architecture.md` and the task's Carry-in list be
 - **Admin delivery actions** (`/admin/orders/:id`): `POST /v1/admin/orders/:id/status` `{ status: shipped | out_for_delivery | delivered }` (any staff; via `shipped` when skipped; same customer messages as courier updates); audited.
 - **Cancel** (`POST /v1/admin/orders/:id/cancel` `{ reason }`, super admin): paid / packing orders only; restocks, refunds what's left on the payment through Razorpay, emits `OrderCancelled`.
 - **`order.cancelled` message** (email + WhatsApp `order_cancelled` {{1}} order, {{2}} refund amount): sent on every `OrderCancelled`, i.e. staff cancellations and late payments for sold-out stock.
+
+## Admin portal hardening (2026-11-03)
+
+- **Sign-in is two steps:** `POST /v1/admin/auth/login` (email + password) emails a 6-digit code (`otp.staff_login`, 10 min, 3 attempts) and sets a 10-minute `es_adm_pending` cookie; `POST /v1/admin/auth/login/verify { code }` starts the 8 h session. `login/resend` sends a new code (3 per address per 10 min). The first verified code sets `staff.emailVerifiedAt`.
+- **Lockout:** 5 wrong passwords for an email (known or not, so no enumeration) lock it for 15 minutes (Redis `admin-login-fail:<email>`). Route limits: login 8 / email / 15 min, 20 / IP / 15 min, 60 / IP / day; verify 20 / IP / 15 min.
+- **Email change:** `POST /v1/admin/auth/email { newEmail, password }` sends `otp.staff_email_current` to the current address and `otp.staff_email_new` to the new one; `POST /v1/admin/auth/email/confirm { currentCode, newCode }` changes it, ends every other session (`sessionVersion`), keeps this one, and emails the old address (`staff.email_changed`). Super admins can't change anyone else's email.
+- `StaffAuthService` (API only) holds sign-in and email change; `StaffService` (also in the worker / scripts) keeps accounts and sessions.
+- **NoSQL injection:** `mongoSanitize()` (bootstrap) strips keys starting with `$` or containing `.` (and `__proto__` / `constructor` / `prototype`) from every request body and query before handlers run; webhooks are skipped (verified against the raw body). Zod DTOs then reject the emptied fields.

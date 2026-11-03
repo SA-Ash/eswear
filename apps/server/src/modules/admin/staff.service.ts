@@ -7,7 +7,7 @@ import { type Model, Types } from "mongoose";
 import { ErrorCode } from "@eswear/shared";
 import { AppException } from "../../common/errors/app.exception";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config";
-import { hashPassword, verifyAgainstDummy, verifyPassword } from "../auth/password";
+import { hashPassword, verifyPassword } from "../auth/password";
 import { NotificationsService } from "../notifications/notifications.service";
 import {
   type AccessRequestStatus,
@@ -21,7 +21,8 @@ import {
 
 export const ADMIN_COOKIE = "es_adm";
 const SESSION_TTL_SEC = 8 * 60 * 60;
-const ISSUER = "eswear-admin";
+export const ADMIN_ISSUER = "eswear-admin";
+const ISSUER = ADMIN_ISSUER;
 
 type AdminClaims = { typ: "admin"; sub: string; role: StaffRole; v: number };
 
@@ -249,21 +250,6 @@ export class StaffService {
 
   // ── Sessions ──
 
-  /** Same error for unknown email, wrong password and inactive accounts. */
-  async login(emailRaw: string, password: string): Promise<StaffRecord> {
-    const s = await this.staff.findOne({ email: emailRaw.trim().toLowerCase() }).lean<StaffRecord>();
-    const ok = s ? await verifyPassword(password, s.passwordHash) : await verifyAgainstDummy(password);
-    if (!s || !ok || !s.active) {
-      throw new AppException(
-        ErrorCode.INVALID_CREDENTIALS,
-        HttpStatus.UNAUTHORIZED,
-        "Wrong email or password",
-      );
-    }
-    await this.staff.updateOne({ _id: s._id }, { $set: { lastLoginAt: new Date() } });
-    return s;
-  }
-
   setSession(res: Response, s: StaffRecord) {
     const claims: AdminClaims = {
       typ: "admin",
@@ -343,7 +329,7 @@ export class StaffService {
 
   // ── Helpers ──
 
-  private async get(id: string) {
+  async get(id: string) {
     if (!Types.ObjectId.isValid(id)) throw this.notFound();
     const s = await this.staff.findById(id).lean<StaffRecord>();
     if (!s) throw this.notFound();
@@ -380,7 +366,7 @@ export class StaffService {
     }
   }
 
-  private cookieBase(): CookieOptions {
+  cookieBase(): CookieOptions {
     // Strict: the portal is same-site only; never sent on links from other sites.
     return { httpOnly: true, sameSite: "strict", secure: this.cfg.isProduction, path: "/" };
   }

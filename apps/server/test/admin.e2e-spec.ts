@@ -13,7 +13,7 @@ import {
   useTestEnv,
   waitFor,
 } from "./support/create-test-app";
-import { client, type Client, signedInClient } from "./support/users";
+import { client, type Client, otpFor, signedInClient } from "./support/users";
 
 const BLK = briefSku(5, "black", "M");
 const mailTo = (to: string, subject: RegExp) =>
@@ -30,11 +30,24 @@ describe("admin portal", () => {
   let orderId: string;
   const pw = { super: "super-secret-pass", admin: "admin-secret-pass" };
 
+  // Sign-in is password + emailed code; sessions are reused per email+password
+  // (each sign-in sends a code, and codes per address are rate limited).
+  const sessions = new Map<string, Client>();
   const login = async (email: string, password: string) => {
+    const key = `${email}\n${password}`;
+    const cached = sessions.get(key);
+    if (cached && (await cached.get("/admin/auth/me")).status === 200) return cached;
     const c = client(t);
-    await c.post("/admin/auth/login", { email, password }).expect(200);
+    const step1 = await c.post("/admin/auth/login", { email, password }).expect(200);
+    expect(step1.body).toMatchObject({ codeSent: true });
+    expect(step1.body.email).not.toBe(email); // masked
+    await c.post("/admin/auth/login/verify", { code: await otpFor(email) }).expect(200);
+    sessions.set(key, c);
     return c;
   };
+
+  const staffWithPassword = (email: string, password: string) =>
+    t.moduleRef.get(StaffService).create({ email, name: email.split("@")[0]!, role: "admin", password });
 
   beforeAll(async () => {
     await useTestEnv({ EMAIL_PROVIDER: "memory", SMS_PROVIDER: "memory", WHATSAPP_PROVIDER: "memory" });
@@ -78,6 +91,95 @@ describe("admin portal", () => {
     });
     expect([a.status, b.status]).toEqual([401, 401]);
     expect(a.body.message).toBe(b.body.message);
+  });
+
+  it("sign-in needs the emailed code: a password alone gives no session", async () => {
+    await staffWithPassword("twofa@eswear.test", "twofa-secret-pass");
+    const c = client(t);
+    await c.post("/admin/auth/login/verify", { code: "123456" }).expect(401); // no pending sign-in
+    await c
+      .post("/admin/auth/login", { email: "twofa@eswear.test", password: "twofa-secret-pass" })
+      .expect(200);
+    await c.get("/admin/dashboard").expect(401); // not signed in yet
+    const code = await otpFor("twofa@eswear.test");
+    const wrong = code === "000000" ? "111111" : "000000";
+    await c.post("/admin/auth/login/verify", { code: wrong }).expect(400);
+    await c.post("/admin/auth/login/verify", { code: "12ab" }).expect(400);
+    await c.post("/admin/auth/login/verify", { code }).expect(200);
+    await c.get("/admin/dashboard").expect(200);
+    // A code works once, and only in the browser that entered the password.
+    await client(t).post("/admin/auth/login/verify", { code }).expect(401);
+  });
+
+  it("locks an email after 5 wrong passwords, known or not", async () => {
+    await staffWithPassword("locked@eswear.test", "locked-secret-pass");
+    for (const email of ["locked@eswear.test", "ghost@eswear.test"]) {
+      for (let i = 0; i < 5; i++)
+        await client(t)
+          .post("/admin/auth/login", { email, password: `wrong-pass-${i}` })
+          .expect(401);
+      const r = await client(t)
+        .post("/admin/auth/login", { email, password: "locked-secret-pass" })
+        .expect(429);
+      expect(r.body.message).toMatch(/Too many wrong passwords/);
+    }
+  });
+
+  it("rejects NoSQL operators in the login body", async () => {
+    const r = await client(t).post("/admin/auth/login", {
+      email: { $ne: null },
+      password: { $ne: null },
+    });
+    expect(r.status).toBe(400); // operators stripped → {} → fails validation, never reaches Mongo
+  });
+
+  it("changing your email needs your password and a code from both the old and the new address", async () => {
+    await staffWithPassword("mover@eswear.test", "mover-secret-pass");
+    const me = await login("mover@eswear.test", "mover-secret-pass");
+    const second = client(t); // a second browser, signed in separately
+    await second
+      .post("/admin/auth/login", { email: "mover@eswear.test", password: "mover-secret-pass" })
+      .expect(200);
+    await second.post("/admin/auth/login/verify", { code: await otpFor("mover@eswear.test") }).expect(200);
+
+    await me.post("/admin/auth/email", { newEmail: "moved@eswear.test", password: "wrong" }).expect(400);
+    await me
+      .post("/admin/auth/email", { newEmail: "owner@eswear.test", password: "mover-secret-pass" })
+      .expect(409);
+    const start = await me
+      .post("/admin/auth/email", { newEmail: "Moved@Eswear.test", password: "mover-secret-pass" })
+      .expect(200);
+    expect(start.body).toMatchObject({ next: "moved@eswear.test" });
+    const currentCode = await otpFor("mover@eswear.test");
+    const newCode = await otpFor("moved@eswear.test");
+    // Both codes are needed; swapping them fails.
+    await me.post("/admin/auth/email/confirm", { currentCode: newCode, newCode: currentCode }).expect(400);
+    const done = await me.post("/admin/auth/email/confirm", { currentCode, newCode }).expect(200);
+    expect(done.body).toEqual({ email: "moved@eswear.test" });
+
+    // This browser stays in with the new email; every other session ended.
+    expect((await me.get("/admin/auth/me").expect(200)).body.email).toBe("moved@eswear.test");
+    await second.get("/admin/dashboard").expect(401);
+    // The old address is told.
+    await waitFor(() =>
+      MemoryInbox.sent.some(
+        (m) =>
+          m.channel === "email" &&
+          m.message.to === "mover@eswear.test" &&
+          /email was changed/.test((m.message as { subject?: string }).subject ?? ""),
+      ),
+    );
+    // Sign-in now uses the new address (and its code goes there).
+    await client(t)
+      .post("/admin/auth/login", { email: "mover@eswear.test", password: "mover-secret-pass" })
+      .expect(401);
+    const c = client(t);
+    await c
+      .post("/admin/auth/login", { email: "moved@eswear.test", password: "mover-secret-pass" })
+      .expect(200);
+    await c.post("/admin/auth/login/verify", { code: await otpFor("moved@eswear.test") }).expect(200);
+    // A finished change can't be replayed.
+    await me.post("/admin/auth/email/confirm", { currentCode, newCode }).expect(400);
   });
 
   it("admin: operations without any money; finance and staff are 403", async () => {
@@ -313,11 +415,10 @@ describe("admin portal", () => {
       .post("/admin/auth/password", { currentPassword: pw.admin, newPassword: "another-pass-1" })
       .expect(204);
     await ops.get("/admin/dashboard").expect(401);
-    await waitFor(
-      async () =>
-        (await client(t).post("/admin/auth/login", { email: "ops@eswear.test", password: "another-pass-1" }))
-          .status === 200,
-    );
+    await client(t)
+      .post("/admin/auth/login", { email: "ops@eswear.test", password: "another-pass-1" })
+      .expect(200);
+    await otpFor("ops@eswear.test"); // consume that code
   });
 
   it("access requests: anyone can ask; super admins are emailed, approve with a role or decline", async () => {

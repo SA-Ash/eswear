@@ -20,6 +20,7 @@ import {
 } from "./staff.schema";
 import { OrderArchive, OrderArchiveSchema } from "./order-archive.schema";
 import { OrderRecordsService } from "./order-records.service";
+import { StaffAuthService } from "./staff-auth.service";
 import { StaffGuard } from "./staff.guard";
 import { StaffService } from "./staff.service";
 
@@ -51,9 +52,10 @@ export class StaffModule {}
       { name: SaleEvent.name, schema: SaleEventSchema },
       { name: Coupon.name, schema: CouponSchema },
       { name: OrderArchive.name, schema: OrderArchiveSchema },
+      { name: Staff.name, schema: StaffSchema },
     ]),
   ],
   controllers: [AdminAuthController, AdminController],
-  providers: [AdminService, OrderRecordsService, StaffGuard],
+  providers: [AdminService, OrderRecordsService, StaffAuthService, StaffGuard],
 })
 export class AdminHttpModule {}
