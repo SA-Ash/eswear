@@ -18,7 +18,11 @@ import { QueueName } from "../src/infra/queue/queue-names";
 import { QueueService } from "../src/infra/queue/queue.service";
 import { WebhookEventDoc } from "../src/infra/webhooks/webhook-event.schema";
 
-const QUEUE = { razorpay: QueueName.WebhooksRazorpay, shiprocket: QueueName.WebhooksShiprocket } as const;
+const QUEUE = {
+  razorpay: QueueName.WebhooksRazorpay,
+  courier: QueueName.CourierUpdates,
+  shiprocket: QueueName.CourierUpdates, // old rows from before Shiprocket was removed
+} as const;
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

@@ -25,10 +25,7 @@ describe("loadConfig", () => {
     MSG91_WHATSAPP_NUMBER: "919000000000",
     STORAGE_DRIVER: "s3",
     S3_BUCKET: "eswear-prod",
-    SHIPPING_PROVIDER: "shiprocket",
-    SHIPROCKET_EMAIL: "ops@eswear.in",
-    SHIPROCKET_PASSWORD: "secret",
-    SHIPROCKET_PICKUP_LOCATION: "Hyderabad office",
+    SHIPPING_PROVIDER: "own",
     PAYMENTS_PROVIDER: "razorpay",
     RAZORPAY_KEY_ID: "rzp_live_x",
     RAZORPAY_KEY_SECRET: "secret",
@@ -121,13 +118,13 @@ describe("loadConfig", () => {
     expect(loadConfig(valid).STORAGE_DRIVER).toBe("local");
   });
 
-  it("requires Shiprocket credentials, and Shiprocket in production unless the mock is allowed", () => {
-    expect(() => loadConfig({ ...valid, SHIPPING_PROVIDER: "shiprocket" })).toThrow(
-      /SHIPROCKET_EMAIL: required/,
-    );
+  it("uses our own delivery in production unless the mock is allowed", () => {
     expect(() =>
       loadConfig({ ...valid, ...prodNotifications, SHIPPING_PROVIDER: "mock", NODE_ENV: "production" }),
-    ).toThrow(/SHIPPING_PROVIDER: must be shiprocket in production/);
+    ).toThrow(/SHIPPING_PROVIDER: must be own in production/);
+    // An old env still saying "shiprocket" fails loudly instead of starting.
+    expect(() => loadConfig({ ...valid, SHIPPING_PROVIDER: "shiprocket" })).toThrow(/SHIPPING_PROVIDER/);
     expect(loadConfig(valid).SHIPPING_PROVIDER).toBe("mock");
+    expect(loadConfig(valid).DELIVERY_DAYS).toBe(5);
   });
 });

@@ -46,6 +46,7 @@ type OrderDetail = OrderRow & {
     status: string | null;
   } | null;
   invoiceNumber: string | null;
+  imported: { source: string; importedAt: string; fields: Record<string, string> }[];
   timeline: { status: string; at: string; note: string | null }[];
   totals?: {
     mrp: number;
@@ -77,6 +78,7 @@ export default function AdminOrder() {
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState({ amount: "", reason: "" });
+  const [cancelReason, setCancelReason] = useState("");
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
@@ -96,7 +98,24 @@ export default function AdminOrder() {
   if (error || !o) return <Notice kind="error">{error ?? "Order not found"}</Notice>;
 
   const a = o.address;
-  const canRetry = ["paid", "processing"].includes(o.status) && !o.shipment?.awb;
+  // We deliver ourselves: staff move the order along (each step messages the customer).
+  const NEXT: Record<string, { status: string; label: string }[]> = {
+    paid: [
+      { status: "shipped", label: "Mark shipped" },
+      { status: "delivered", label: "Mark delivered" },
+    ],
+    processing: [
+      { status: "shipped", label: "Mark shipped" },
+      { status: "delivered", label: "Mark delivered" },
+    ],
+    shipped: [
+      { status: "out_for_delivery", label: "Out for delivery" },
+      { status: "delivered", label: "Mark delivered" },
+    ],
+    out_for_delivery: [{ status: "delivered", label: "Mark delivered" }],
+  };
+  const nextSteps = NEXT[o.status] ?? [];
+  const cancellable = ["paid", "processing"].includes(o.status);
   const refundable = o.totals ? o.totals.total - o.totals.refunded : 0;
 
   return (
@@ -281,49 +300,93 @@ export default function AdminOrder() {
               {a.phone}
             </address>
           </Card>
-          <Card title="Shipment">
-            {o.shipment?.awb ? (
-              <div className="space-y-1 text-[13px]">
-                <p>{o.shipment.courier}</p>
-                <p className="font-mono text-[12px]">AWB {o.shipment.awb}</p>
-                {o.shipment.status && <p className="text-muted">{o.shipment.status}</p>}
-                {o.shipment.trackingUrl && (
-                  <a
-                    href={o.shipment.trackingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[12px] underline"
-                  >
-                    Track parcel
-                  </a>
-                )}
+          <Card title="Delivery">
+            <p className="text-[13px]">{STATUS_LABEL[o.status] ?? o.status}</p>
+            {o.shipment?.awb && (
+              <div className="mt-2 space-y-1 text-[12px] text-muted">
+                <p>
+                  {o.shipment.courier} · <span className="font-mono">AWB {o.shipment.awb}</span>
+                </p>
+                {o.shipment.status && <p>{o.shipment.status}</p>}
               </div>
-            ) : (
-              <p className="text-[13px] text-muted">Not booked with Shiprocket yet.</p>
             )}
-            {canRetry && (
-              <Button
-                variant="ghost"
-                className="mt-3"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () => adminApi.post(`/orders/${o.id}/retry-shipment`),
-                    "Shipment booking queued. Refresh in a minute.",
-                  )
-                }
-              >
-                Retry Shiprocket booking
-              </Button>
+            {nextSteps.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {nextSteps.map((n, i) => (
+                  <Button
+                    key={n.status}
+                    variant={i === 0 ? "primary" : "ghost"}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!window.confirm(`${n.label} for ${o.number}? The customer gets a message.`)) return;
+                      void act(
+                        () => adminApi.post(`/orders/${o.id}/status`, { status: n.status }),
+                        `${o.number}: ${STATUS_LABEL[n.status] ?? n.status}. Customer notified.`,
+                      );
+                    }}
+                  >
+                    {n.label}
+                  </Button>
+                ))}
+              </div>
             )}
           </Card>
+          {cancellable && me.role === "super_admin" && (
+            <Card title="Cancel order">
+              <form
+                className="space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (
+                    !window.confirm(
+                      `Cancel ${o.number}? Stock goes back, any payment is refunded in full, and the customer is told.`,
+                    )
+                  )
+                    return;
+                  void act(
+                    () => adminApi.post(`/orders/${o.id}/cancel`, { reason: cancelReason }),
+                    `${o.number} cancelled. Refund started; the customer has been told.`,
+                  );
+                }}
+              >
+                <Field label="Reason">
+                  <input
+                    required
+                    minLength={3}
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    className={inputClass}
+                    placeholder="Customer asked to cancel"
+                  />
+                </Field>
+                <Button type="submit" variant="danger" disabled={busy}>
+                  Cancel and refund
+                </Button>
+              </form>
+            </Card>
+          )}
+          {o.imported?.map((imp) => (
+            <Card key={imp.source} title={`Imported from ${imp.source}`}>
+              <p className="mb-2 text-[11px] text-muted">{when(imp.importedAt)}</p>
+              <dl className="space-y-1 text-[12px]">
+                {Object.entries(imp.fields)
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[120px_1fr] gap-2">
+                      <dt className="text-muted">{k.replace(/_/g, " ")}</dt>
+                      <dd className="break-words">{v}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </Card>
+          ))}
           {o.invoiceNumber && (
             <Card title="Invoice">
               <p className="font-mono text-[12px]">{o.invoiceNumber}</p>
             </Card>
           )}
           {me.role !== "super_admin" && (
-            <p className="text-[11px] text-muted">Refunds are done by a super admin.</p>
+            <p className="text-[11px] text-muted">Refunds and cancellations are done by a super admin.</p>
           )}
         </div>
       </div>

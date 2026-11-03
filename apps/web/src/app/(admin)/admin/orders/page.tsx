@@ -10,7 +10,7 @@ import { type OrderRow, type Page, rupees, useAdmin, when } from "@/lib/admin/ap
 const TABS = [
   { id: "", label: "All" },
   { id: "to_ship", label: "To ship" },
-  { id: "in_transit", label: "With courier" },
+  { id: "in_transit", label: "On the way" },
   { id: "delivered", label: "Delivered" },
   { id: "cancelled", label: "Cancelled" },
 ];
@@ -55,7 +55,30 @@ function OrdersView() {
 
   return (
     <>
-      <PageHeader title="Orders" sub="Search by order number, name, phone or AWB." />
+      <PageHeader
+        title="Orders"
+        sub="Search by order number, name, phone or AWB."
+        action={
+          <div className="flex gap-2">
+            {/* A plain link: the browser downloads the CSV with the portal cookie. */}
+            <a
+              href={`/api/v1/admin/orders/export?${new URLSearchParams({
+                ...(status ? { status } : {}),
+                ...(search ? { q: search } : {}),
+              })}`}
+              className="inline-flex items-center rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] transition-colors hover:border-ink"
+            >
+              Download CSV
+            </a>
+            <Link
+              href="/admin/orders/import"
+              className="inline-flex items-center rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] transition-colors hover:border-ink"
+            >
+              {isSuper ? "Import" : "Imported history"}
+            </Link>
+          </div>
+        }
+      />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
           {TABS.map((t) => (

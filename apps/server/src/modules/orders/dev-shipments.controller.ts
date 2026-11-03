@@ -9,7 +9,7 @@ import { WebhookIntakeService } from "../../infra/webhooks/webhook-intake.servic
 import { SessionGuard } from "../auth/session.guard";
 
 /**
- * Development only (SHIPPING_PROVIDER=mock): pretend Shiprocket sent a
+ * Development only (SHIPPING_PROVIDER=mock): pretend a courier sent a
  * tracking update, e.g. POST /v1/dev/shipments/MOCKAWB1234/DELIVERED.
  * Goes through the real webhook pipeline.
  */
@@ -31,8 +31,8 @@ export class DevShipmentsController {
     if (this.cfg.SHIPPING_PROVIDER !== "mock" || (this.cfg.isProduction && !this.cfg.SHIPPING_ALLOW_MOCK))
       throw new AppException(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "Not found");
     const current = status.replace(/[_-]/g, " ").toUpperCase();
-    await this.intake.intake(QueueName.WebhooksShiprocket, {
-      provider: "shiprocket",
+    await this.intake.intake(QueueName.CourierUpdates, {
+      provider: "courier",
       eventId: `${awb}__${current.replace(/\s/g, "_")}__${Date.now()}`,
       type: current,
       payload: { awb, current_status: current, shipment_status: current },

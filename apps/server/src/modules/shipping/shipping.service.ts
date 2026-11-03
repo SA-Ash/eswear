@@ -1,7 +1,6 @@
-import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config";
-import { type DeliveryOption, ErrorCode, PRICING_RULES, type Serviceability } from "@eswear/shared";
-import { AppException } from "../../common/errors/app.exception";
+import { type DeliveryOption, PRICING_RULES, type Serviceability } from "@eswear/shared";
 import { RedisService } from "../../infra/redis/redis.module";
 import { CartService } from "../cart/cart.service";
 import { PricingService } from "../pricing/pricing.service";
@@ -26,6 +25,17 @@ const STANDARD_SPREAD_DAYS = 2;
 const EXPRESS_MAX_DAYS = 3;
 /** Typical parcel weight for serviceability checks (one small box). */
 const CHECK_WEIGHT_KG = 0.5;
+/**
+ * We ship to every PIN in India. When the provider lists no courier for a PIN
+ * or can't be reached, checkout still goes ahead with this estimate (prepaid only).
+ */
+export const FALLBACK_COURIER: CourierOption = {
+  courierId: "",
+  name: "Standard",
+  days: 5,
+  cod: false,
+  ratePaise: 0,
+};
 
 @Injectable()
 export class ShippingService {
@@ -79,24 +89,25 @@ export class ShippingService {
     return this.provider.track(awb);
   }
 
-  /** Couriers for a PIN, cached per PIN for 6 hours. */
+  /**
+   * Couriers for a PIN, cached per PIN for 6 hours. Never "unserviceable":
+   * unknown PINs and provider outages get FALLBACK_COURIER (we deliver all over India).
+   */
   async check(pin: string): Promise<ServiceabilityResult> {
     const key = this.redis.key("shipping", "svc", this.provider.name, pin);
     const cached = await this.redis.client.get(key).catch(() => null);
-    if (cached) return JSON.parse(cached) as ServiceabilityResult;
+    if (cached) return withFallback(JSON.parse(cached) as ServiceabilityResult);
     let result: ServiceabilityResult;
     try {
       result = await this.provider.serviceability({ deliveryPin: pin, weightKg: CHECK_WEIGHT_KG, cod: true });
     } catch (err) {
-      this.logger.warn({ err, pin }, "Serviceability check failed");
-      throw new AppException(
-        ErrorCode.SHIPPING_UNAVAILABLE,
-        HttpStatus.SERVICE_UNAVAILABLE,
-        "We can't check delivery for this PIN right now. Try again in a minute.",
-      );
+      this.logger.warn({ err, pin }, "Serviceability check failed; using the fallback estimate");
+      return withFallback({ serviceable: false, couriers: [] });
     }
     await this.redis.client.set(key, JSON.stringify(result), "EX", SERVICEABILITY_TTL_SEC).catch(() => {});
-    return result;
+    if (!result.serviceable || !result.couriers.length)
+      this.logger.warn({ pin }, "No courier listed for this PIN; using the fallback estimate");
+    return withFallback(result);
   }
 
   private present(
@@ -155,6 +166,9 @@ export class ShippingService {
     };
   }
 }
+
+const withFallback = (r: ServiceabilityResult): ServiceabilityResult =>
+  r.serviceable && r.couriers.length ? r : { serviceable: true, couriers: [FALLBACK_COURIER] };
 
 const cheapest = (cs: CourierOption[]) =>
   [...cs].sort((a, b) => a.ratePaise - b.ratePaise || a.days - b.days)[0]!;

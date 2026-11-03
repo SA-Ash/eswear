@@ -37,7 +37,7 @@ export interface ShipmentRequest {
   orderNumber: string;
   orderDate: Date;
   address: ShipmentAddress;
-  /** The number the order was placed with; Shiprocket's WhatsApp/SMS updates go here. Defaults to the address phone. */
+  /** The number the order was placed with. Defaults to the address phone. */
   buyerPhone?: string;
   items: { name: string; sku: string; units: number; sellingPricePaise: number; hsn: string }[];
   paymentMethod: "prepaid" | "cod";
@@ -81,7 +81,7 @@ export interface TrackingInfo {
   events: TrackingEvent[];
 }
 
-/** Courier aggregator (Shiprocket in staging/production, a mock in dev/tests). */
+/** Delivery provider: our own delivery in production, a courier mock in dev/tests. */
 export interface ShippingProvider {
   readonly name: string;
   serviceability(input: {

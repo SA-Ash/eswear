@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 
-export type WebhookProvider = "razorpay" | "shiprocket";
+/** `courier`: status updates for our own deliveries (dev simulation today). `shiprocket`: old rows only. */
+export type WebhookProvider = "razorpay" | "courier" | "shiprocket";
 
 /**
  * `webhook_events`. Indexes (migration): { provider, eventId } unique,

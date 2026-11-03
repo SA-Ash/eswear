@@ -9,7 +9,8 @@ export const QueueName = {
   Notifications: "notifications",
   Invoices: "invoices",
   WebhooksRazorpay: "webhooks.razorpay",
-  WebhooksShiprocket: "webhooks.shiprocket",
+  /** Delivery status updates (order / return pickup) → FulfilmentJobs.tracking. */
+  CourierUpdates: "courier.updates",
   ShipmentsCreate: "shipments.create",
   ImagesProcess: "images.process",
   StockAlerts: "stock-alerts",

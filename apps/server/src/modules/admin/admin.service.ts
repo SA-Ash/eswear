@@ -137,6 +137,21 @@ export class AdminService {
   // ── Orders ──
 
   async listOrders(by: StaffUser, q: { status?: string; q?: string; page: number; pageSize: number }) {
+    const filter = this.orderFilter(q);
+    const [items, total] = await Promise.all([
+      this.orders
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((q.page - 1) * q.pageSize)
+        .limit(q.pageSize)
+        .lean<OrderRecord[]>(),
+      this.orders.countDocuments(filter),
+    ]);
+    return { items: items.map((o) => this.orderSummary(o, by)), page: q.page, pageSize: q.pageSize, total };
+  }
+
+  /** The Orders page filter (tab + search); also used by the CSV download. */
+  orderFilter(q: { status?: string; q?: string }) {
     const filter: Record<string, unknown> = {};
     if (q.status === "to_ship") filter.status = { $in: TO_SHIP };
     else if (q.status === "in_transit") filter.status = { $in: IN_TRANSIT };
@@ -153,16 +168,7 @@ export class AdminService {
         { "shipment.awb": re },
       ];
     }
-    const [items, total] = await Promise.all([
-      this.orders
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((q.page - 1) * q.pageSize)
-        .limit(q.pageSize)
-        .lean<OrderRecord[]>(),
-      this.orders.countDocuments(filter),
-    ]);
-    return { items: items.map((o) => this.orderSummary(o, by)), page: q.page, pageSize: q.pageSize, total };
+    return filter;
   }
 
   async orderDetail(by: StaffUser, id: string) {
@@ -183,6 +189,11 @@ export class AdminService {
       shipment: o.shipment ?? null,
       invoiceNumber: o.invoice?.number ?? null,
       timeline: o.timeline.map((t) => ({ status: t.status, at: t.at, note: t.note ?? null })),
+      imported: (o.imported ?? []).map((i) => ({
+        source: i.source,
+        importedAt: i.importedAt,
+        fields: i.fields,
+      })),
     };
     if (!isSuper(by)) return detail;
     const payments = await this.payments.find({ orderId: o._id }).sort({ createdAt: -1 }).lean();
@@ -203,10 +214,10 @@ export class AdminService {
     };
   }
 
-  /** Re-queue the Shiprocket booking (no AWB yet, e.g. the wallet was empty). */
+  /** Re-queue the shipment step for a paid order that never got one. */
   async retryShipment(id: string) {
     const o = await this.findOrder(id);
-    if (!["paid", "processing"].includes(o.status) || o.shipment?.awb) {
+    if (!["paid", "processing"].includes(o.status) || o.shipment?.shipmentId || o.shipment?.awb) {
       throw new AppException(ErrorCode.CONFLICT, HttpStatus.CONFLICT, "This order already has a shipment");
     }
     await this.queues.add(

@@ -1,12 +1,10 @@
 import { Global, Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../../config/app-config";
-import { RedisService } from "../../infra/redis/redis.module";
 import { MockShippingProvider } from "./mock.provider";
-import { ShippingController, ShippingWebhookController } from "./shipping.controller";
+import { OwnDeliveryProvider } from "./own-delivery.provider";
+import { ShippingController } from "./shipping.controller";
 import { ShippingService } from "./shipping.service";
 import { SHIPPING_PROVIDER } from "./shipping.types";
-import { ShiprocketClient } from "./shiprocket.client";
-import { ShiprocketProvider } from "./shiprocket.provider";
 
 /** Shipping (global, in CoreModule): provider from SHIPPING_PROVIDER. */
 @Global()
@@ -15,20 +13,10 @@ import { ShiprocketProvider } from "./shiprocket.provider";
     ShippingService,
     {
       provide: SHIPPING_PROVIDER,
-      inject: [APP_CONFIG, RedisService],
-      useFactory: (cfg: AppConfig, redis: RedisService) =>
-        cfg.SHIPPING_PROVIDER === "shiprocket"
-          ? new ShiprocketProvider(
-              new ShiprocketClient(
-                {
-                  baseUrl: cfg.SHIPROCKET_BASE_URL,
-                  email: cfg.SHIPROCKET_EMAIL!,
-                  password: cfg.SHIPROCKET_PASSWORD!,
-                },
-                redis,
-              ),
-              { pin: cfg.SHIPPING_PICKUP_PIN, location: cfg.SHIPROCKET_PICKUP_LOCATION! },
-            )
+      inject: [APP_CONFIG],
+      useFactory: (cfg: AppConfig) =>
+        cfg.SHIPPING_PROVIDER === "own"
+          ? new OwnDeliveryProvider(cfg.DELIVERY_DAYS)
           : new MockShippingProvider(),
     },
   ],
@@ -36,6 +24,6 @@ import { ShiprocketProvider } from "./shiprocket.provider";
 })
 export class ShippingModule {}
 
-/** API: serviceability, checkout delivery options, the Shiprocket webhook. */
-@Module({ controllers: [ShippingController, ShippingWebhookController] })
+/** API: serviceability and checkout delivery options. */
+@Module({ controllers: [ShippingController] })
 export class ShippingHttpModule {}

@@ -2,8 +2,10 @@ import type { TestingModule } from "@nestjs/testing";
 import { briefSku } from "@eswear/shared";
 import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import { StaffService } from "../src/modules/admin/staff.service";
-import { seed } from "./support/catalog";
-import { checkoutBody, placeOrder } from "./support/checkout";
+import { InventoryItem } from "../src/modules/catalog/inventory.schema";
+import { MockPaymentProvider } from "../src/modules/payments/mock.provider";
+import { model, seed } from "./support/catalog";
+import { captured, checkoutBody, placeOrder, razorpayWebhook } from "./support/checkout";
 import {
   createTestApp,
   createTestWorker,
@@ -14,6 +16,13 @@ import {
 import { client, type Client, signedInClient } from "./support/users";
 
 const BLK = briefSku(5, "black", "M");
+const mailTo = (to: string, subject: RegExp) =>
+  MemoryInbox.sent.filter(
+    (s) =>
+      s.channel === "email" &&
+      s.message.to === to &&
+      subject.test((s.message as { subject?: string }).subject ?? ""),
+  );
 
 describe("admin portal", () => {
   let t: TestApp;
@@ -175,6 +184,118 @@ describe("admin portal", () => {
     expect(audit).toEqual(
       expect.arrayContaining(["inventory.adjust", "review.hide", "pricing.sale", "staff.create"]),
     );
+  });
+
+  it("we deliver ourselves: staff mark orders shipped / delivered and the customer is messaged", async () => {
+    const ops = await login("ops@eswear.test", pw.admin);
+    const shopper = await signedInClient(t, "adm-deliver@example.com", { firstName: "Asha" });
+    await shopper.post("/cart/items", { purchaseType: "single", picks: [BLK] }).expect(201);
+    const placed = await placeOrder(
+      shopper,
+      checkoutBody({
+        paymentMethod: "cod",
+        contact: { email: "adm-deliver@example.com", phone: "9876543210" },
+      }),
+    ).expect(201);
+    const id = placed.body.orderId as string;
+    const statusOf = async () => (await ops.get(`/admin/orders/${id}`).expect(200)).body.status;
+    await waitFor(async () => ["paid", "processing"].includes(await statusOf()));
+
+    await ops.post(`/admin/orders/${id}/status`, { status: "out_for_delivery" }).expect(204); // via shipped
+    expect(await statusOf()).toBe("out_for_delivery");
+    await ops.post(`/admin/orders/${id}/status`, { status: "shipped" }).expect(409); // can't go back
+    await ops.post(`/admin/orders/${id}/status`, { status: "delivered" }).expect(204);
+    expect(await statusOf()).toBe("delivered");
+    await waitFor(() => mailTo("adm-deliver@example.com", /delivered/).length === 1);
+    // Delivered orders can't be cancelled.
+    const owner = await login("owner@eswear.test", pw.super);
+    await owner.post(`/admin/orders/${id}/cancel`, { reason: "too late" }).expect(409);
+  });
+
+  it("super admin cancels a paid order: stock back, full refund, customer told", async () => {
+    const ops = await login("ops@eswear.test", pw.admin);
+    const owner = await login("owner@eswear.test", pw.super);
+    const inv = model<InventoryItem>(t.moduleRef, InventoryItem.name);
+    const shopper = await signedInClient(t, "adm-cancel@example.com", { firstName: "Kiran" });
+    await shopper.post("/cart/items", { purchaseType: "single", picks: [BLK] }).expect(201);
+    const placed = await placeOrder(
+      shopper,
+      checkoutBody({
+        paymentMethod: "upi",
+        contact: { email: "adm-cancel@example.com", phone: "9876543210" },
+      }),
+    ).expect(201);
+    const id = placed.body.orderId as string;
+    await razorpayWebhook(
+      t,
+      "payment.captured",
+      captured(placed.body.payment.razorpayOrderId, placed.body.total),
+    ).expect(200);
+    await waitFor(async () =>
+      ["paid", "processing"].includes((await owner.get(`/admin/orders/${id}`).expect(200)).body.status),
+    );
+    const before = (await inv.findOne({ sku: BLK }).lean())!.available;
+
+    await ops.post(`/admin/orders/${id}/cancel`, { reason: "Customer asked" }).expect(403); // super admin only
+    const res = await owner.post(`/admin/orders/${id}/cancel`, { reason: "Customer asked" }).expect(200);
+    expect(res.body.refundedPaise).toBe(placed.body.total);
+    expect(MockPaymentProvider.refunds.at(-1)).toMatchObject({ amountPaise: placed.body.total });
+
+    const detail = (await owner.get(`/admin/orders/${id}`).expect(200)).body;
+    expect(detail.status).toBe("cancelled");
+    expect(detail.totals.refunded).toBe(placed.body.total);
+    expect((await inv.findOne({ sku: BLK }).lean())!.available).toBe(before + 1);
+    await waitFor(() => mailTo("adm-cancel@example.com", /cancelled/).length === 1);
+    await owner.post(`/admin/orders/${id}/cancel`, { reason: "again" }).expect(409);
+  });
+
+  it("order history: download as CSV, import rows onto our orders or into the archive", async () => {
+    const ops = await login("ops@eswear.test", pw.admin);
+    const owner = await login("owner@eswear.test", pw.super);
+    const { number } = (await owner.get(`/admin/orders/${orderId}`).expect(200)).body;
+
+    const opsCsv = await ops.get("/admin/orders/export").expect(200);
+    expect(opsCsv.headers["content-type"]).toMatch(/text\/csv/);
+    expect(opsCsv.headers["content-disposition"]).toMatch(/attachment; filename="eswear-orders-/);
+    expect(opsCsv.text.split("\r\n")[0]).not.toMatch(/total/); // no money for admins
+    expect(opsCsv.text).toContain(number);
+    const ownerCsv = await owner.get(`/admin/orders/export?q=${number}`).expect(200);
+    expect(ownerCsv.text.split("\r\n")[0]).toMatch(/payment_method,total,refunded/);
+    expect(ownerCsv.text.trim().split("\r\n")).toHaveLength(2);
+
+    const csv = [
+      "order_number,status,awb,courier,address",
+      `${number},PICKUP EXCEPTION,90717067722,Blue Dart Air,"Flat 1, Road 2"`,
+      "ES-90001,DELIVERED,,,Old system order",
+      ",NEW,,,no number",
+    ].join("\n");
+    await ops.post("/admin/orders/import", { source: "shiprocket", csv }).expect(403);
+    const res = (await owner.post("/admin/orders/import", { source: "shiprocket", csv }).expect(200)).body;
+    expect(res).toMatchObject({
+      rows: 3,
+      matched: [number],
+      archived: ["ES-90001"],
+      skipped: [{ row: 4, reason: "no order number" }],
+    });
+    // Re-importing the same source replaces, never duplicates.
+    await owner.post("/admin/orders/import", { source: "shiprocket", csv }).expect(200);
+
+    const detail = (await ops.get(`/admin/orders/${orderId}`).expect(200)).body;
+    expect(detail.imported).toHaveLength(1);
+    expect(detail.imported[0]).toMatchObject({
+      source: "shiprocket",
+      fields: { status: "PICKUP EXCEPTION", awb: "90717067722", address: "Flat 1, Road 2" },
+    });
+    expect(detail.status).not.toBe("PICKUP EXCEPTION"); // our own data is untouched
+
+    const archive = (await ops.get("/admin/orders/archive").expect(200)).body;
+    expect(archive.total).toBe(1);
+    expect(archive.items[0]).toMatchObject({ number: "ES-90001", source: "shiprocket" });
+    const archiveCsv = await ops.get("/admin/orders/archive/export").expect(200);
+    expect(archiveCsv.text).toMatch(/^source,imported_at,order_number,status,awb,courier,address/);
+    expect(archiveCsv.text).toContain("Old system order");
+
+    await owner.post("/admin/orders/import", { source: "x", csv: "status\nNEW" }).expect(400);
   });
 
   it("the last super admin can't be demoted, and nobody can demote themselves", async () => {

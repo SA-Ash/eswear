@@ -19,7 +19,9 @@ import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 import { ORDER_STATUSES } from "@eswear/shared";
 import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
+import { FulfilmentService } from "../orders/fulfilment.service";
 import { AdminService } from "./admin.service";
+import { OrderRecordsService } from "./order-records.service";
 import { STAFF_ROLES } from "./staff.schema";
 import { CurrentStaff, StaffGuard, SuperAdminOnly } from "./staff.guard";
 import { MIN_PASSWORD, type StaffUser, StaffService } from "./staff.service";
@@ -70,6 +72,25 @@ class ReviewStatusDto extends createZodDto(
 class RefundDto extends createZodDto(
   z.object({ amountPaise: z.number().int().min(100), reason: z.string().min(3).max(200) }),
 ) {}
+class OrderStatusDto extends createZodDto(
+  z.object({
+    status: z.enum(["shipped", "out_for_delivery", "delivered"]),
+    note: z.string().max(200).optional(),
+  }),
+) {}
+class ImportDto extends createZodDto(
+  z.object({
+    source: z
+      .string()
+      .trim()
+      .min(2)
+      .max(40)
+      .regex(/^[\w .-]+$/, "Letters, numbers, spaces, . _ -"),
+    csv: z.string().min(1).max(95_000),
+  }),
+) {}
+class ArchiveQueryDto extends createZodDto(z.object({ source: z.string().max(40).optional(), ...page })) {}
+class CancelDto extends createZodDto(z.object({ reason: z.string().min(3).max(200) })) {}
 class SaleDto extends createZodDto(
   z.object({
     percentOff: z.number().int().min(0).max(90).optional(),
@@ -174,6 +195,8 @@ export class AdminAuthController {
 export class AdminController {
   constructor(
     private readonly admin: AdminService,
+    private readonly fulfilment: FulfilmentService,
+    private readonly records: OrderRecordsService,
     private readonly staff: StaffService,
   ) {}
 
@@ -189,6 +212,45 @@ export class AdminController {
     return this.admin.listOrders(me, q);
   }
 
+  /** CSV of the orders on the current tab / search (all pages). */
+  @Get("orders/export")
+  async exportOrders(
+    @CurrentStaff() me: StaffUser,
+    @Query() q: OrdersQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csv = await this.records.exportCsv(me, this.admin.orderFilter(q));
+    await this.staff.audit(me, "orders.export", q.status ?? "all", { q: q.q ?? null });
+    sendCsv(res, `eswear-orders-${today()}.csv`);
+    return csv;
+  }
+
+  /** Import order history (CSV text, ≤ 500 rows per call; the portal batches bigger files). */
+  @Post("orders/import")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.OK)
+  async importOrders(@CurrentStaff() me: StaffUser, @Body() body: ImportDto) {
+    const result = await this.records.importCsv(me, body.source, body.csv);
+    await this.staff.audit(me, "orders.import", body.source, {
+      rows: result.rows,
+      matched: result.matched.length,
+      archived: result.archived.length,
+    });
+    return result;
+  }
+
+  @Get("orders/archive")
+  archive(@Query() q: ArchiveQueryDto) {
+    return this.records.listArchive(q);
+  }
+
+  @Get("orders/archive/export")
+  async exportArchive(@Query() q: ArchiveQueryDto, @Res({ passthrough: true }) res: Response) {
+    const csv = await this.records.archiveCsv(q.source);
+    sendCsv(res, `eswear-imported-orders-${today()}.csv`);
+    return csv;
+  }
+
   @Get("orders/:id")
   order(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
     return this.admin.orderDetail(me, id);
@@ -199,6 +261,24 @@ export class AdminController {
   async retryShipment(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
     const o = await this.admin.retryShipment(id);
     await this.staff.audit(me, "order.retry_shipment", o.number);
+  }
+
+  /** We deliver ourselves: staff move the order along; the customer gets the matching message. */
+  @Post("orders/:id/status")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async orderStatus(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: OrderStatusDto) {
+    const o = await this.fulfilment.markStatus(id, body.status, body.note);
+    await this.staff.audit(me, `order.${body.status}`, o.number);
+  }
+
+  /** Cancel a paid order that hasn't shipped: restock, full refund, `order.cancelled` message. */
+  @Post("orders/:id/cancel")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.OK)
+  async cancelOrder(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: CancelDto) {
+    const { order, refundedPaise } = await this.fulfilment.cancel(id, body.reason);
+    await this.staff.audit(me, "order.cancel", order.number, { reason: body.reason, refundedPaise });
+    return { refundedPaise };
   }
 
   @Post("orders/:id/refund")
@@ -367,4 +447,12 @@ export class AdminController {
   auditLog(@Query() q: SearchQueryDto) {
     return this.staff.auditLog(q.page, q.pageSize);
   }
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function sendCsv(res: Response, filename: string) {
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store");
 }

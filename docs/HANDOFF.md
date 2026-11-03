@@ -900,3 +900,15 @@ Read this, `docs/eswear-backend-architecture.md` and the task's Carry-in list be
   - **Proxy setting:** `TRUST_PROXY` env (AWS: `loopback, linklocal, uniquelocal`).
   - **Guide:** `docs/deploy/aws.md`.
 - **Verified locally:** both images build. The website image serves the pages and proxies `/api/*` (~59 MB RAM). The server image runs the scripts in production mode. Full e2e suite: 24 suites, 179 tests. Lint and typecheck clean.
+
+## Own delivery, Shiprocket removed, order cancellation (2026-11-03)
+
+- **Shiprocket removed.** We deliver ourselves, all over India.
+  - `SHIPPING_PROVIDER` is now `own | mock` (production requires `own`). `OwnDeliveryProvider`: every PIN is deliverable, one standard estimate of `DELIVERY_DAYS` (default 5) … +2 days, nothing booked outside.
+  - Deleted: `ShiprocketClient` / `ShiprocketProvider`, the `/v1/webhooks/shiprocket` + `/courier-updates` endpoint, and every `SHIPROCKET_*` / `SHIPPING_PICKUP_PIN` variable. An env still saying `SHIPPING_PROVIDER=shiprocket` fails at startup.
+  - Queue `webhooks.shiprocket` is now `courier.updates` (webhook provider `courier`); only the dev simulator (`/v1/dev/shipments/:awb/:status`, mock) feeds it. Old `shiprocket` rows in `webhook_events` still replay there.
+  - Unknown PINs or a provider failure no longer block checkout: `ShippingService` falls back to a standard, prepaid-only estimate.
+  - **Backup** of everything that was in Shiprocket (15 orders, ES-20002 … ES-20020): `backups/shiprocket/2026-11-03/` (git-ignored, customer data).
+- **Admin delivery actions** (`/admin/orders/:id`): `POST /v1/admin/orders/:id/status` `{ status: shipped | out_for_delivery | delivered }` (any staff; via `shipped` when skipped; same customer messages as courier updates); audited.
+- **Cancel** (`POST /v1/admin/orders/:id/cancel` `{ reason }`, super admin): paid / packing orders only; restocks, refunds what's left on the payment through Razorpay, emits `OrderCancelled`.
+- **`order.cancelled` message** (email + WhatsApp `order_cancelled` {{1}} order, {{2}} refund amount): sent on every `OrderCancelled`, i.e. staff cancellations and late payments for sold-out stock.

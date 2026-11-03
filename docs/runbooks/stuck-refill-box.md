@@ -28,7 +28,7 @@ db.mandates.find({ planId: plan._id }); // status should be active; tokenId pres
 | `locked` past its ship date, `chargeAttempts: 0`      | The 06:00 charge didn't run                                | `refill:run -- charge`                                                                                |
 | `locked`, `chargeAttempts` > 0, `lastChargeError` set | Waiting for the next retry at `nextChargeAt`               | Nothing; or ask the customer to update payment                                                        |
 | `charging` for more than 1 h                          | Razorpay left the charge pending; the webhook completes it | See [failed-payment-webhook.md](failed-payment-webhook.md) §3 for the box's order                     |
-| `charged` but no shipment                             | The order is stuck in fulfilment                           | Check the box's order (`orderId`) like any order; the Shiprocket logs                                 |
+| `charged` but no shipment                             | The order is stuck in fulfilment                           | Check the box's order (`orderId`) like any order in `/admin/orders`                                   |
 | `failed`, plan `payment_failed`                       | 4 charges failed                                           | The customer updates payment in `/account/refill` (₹1 AutoPay); the plan then restarts with a new box |
 
 All `refill:run` steps are idempotent and only act on boxes that are due. After a long outage, run them in order: `generate`, `lock`, `charge`. If locked stock looks wrong, run `refill:run -- committed` to recompute the set-aside numbers.

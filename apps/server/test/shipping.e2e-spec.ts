@@ -1,25 +1,15 @@
 import type { TestingModule } from "@nestjs/testing";
 import { briefSku } from "@eswear/shared";
-import { QueueName } from "../src/infra/queue/queue-names";
-import { QueueService } from "../src/infra/queue/queue.service";
-import { WebhookEventDoc } from "../src/infra/webhooks/webhook-event.schema";
 import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import { addDays, dispatchDate, etaLabel } from "../src/modules/shipping/eta";
 import { MockShippingProvider } from "../src/modules/shipping/mock.provider";
+import { OwnDeliveryProvider } from "../src/modules/shipping/own-delivery.provider";
 import { packageFor } from "../src/modules/shipping/package";
 import { ShippingService } from "../src/modules/shipping/shipping.service";
 import { SHIPPING_PROVIDER, type ShippingProvider } from "../src/modules/shipping/shipping.types";
-import { model, seed } from "./support/catalog";
-import {
-  createTestApp,
-  createTestWorker,
-  type TestApp,
-  useTestEnv,
-  waitFor,
-} from "./support/create-test-app";
+import { seed } from "./support/catalog";
+import { createTestApp, createTestWorker, type TestApp, useTestEnv } from "./support/create-test-app";
 import { client, signedInClient } from "./support/users";
-
-const TOKEN = "shiprocket-test-token-1234";
 
 describe("T11 shipping & serviceability", () => {
   let t: TestApp;
@@ -32,7 +22,6 @@ describe("T11 shipping & serviceability", () => {
       EMAIL_PROVIDER: "memory",
       SMS_PROVIDER: "memory",
       WHATSAPP_PROVIDER: "memory",
-      SHIPROCKET_WEBHOOK_TOKEN: TOKEN,
     });
     t = await createTestApp();
     worker = await createTestWorker();
@@ -77,7 +66,7 @@ describe("T11 shipping & serviceability", () => {
       expect(body.options[0].etaLabel).toMatch(/^[A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2}$/);
     });
 
-    it("handles standard-only, prepaid-only and unserviceable PINs", async () => {
+    it("handles standard-only, prepaid-only and unknown PINs (we deliver everywhere)", async () => {
       const jaipur = (await svc("302001").expect(200)).body;
       expect(jaipur.options.map((o: { method: string }) => o.method)).toEqual(["standard"]);
       const noCod = (await svc("180001").expect(200)).body;
@@ -86,27 +75,24 @@ describe("T11 shipping & serviceability", () => {
         codAvailable: false,
         message: "Cash on delivery isn't available for this PIN",
       });
+      // No courier listed: still deliverable, standard + prepaid, with the fallback estimate.
       const none = (await svc("799001").expect(200)).body;
-      expect(none).toEqual({
-        pin: "799001",
-        serviceable: false,
-        codAvailable: false,
-        options: [],
-        message: "We don't deliver to 799001 yet",
-      });
+      expect(none).toMatchObject({ pin: "799001", serviceable: true, codAvailable: false });
+      expect(none.options.map((o: { method: string }) => o.method)).toEqual(["standard"]);
       await svc("050001").expect(400);
       await svc("12345").expect(400);
     });
 
-    it("caches per PIN and reports provider outages as 503", async () => {
+    it("caches per PIN and falls back to a standard estimate when the provider is down", async () => {
       const provider = t.moduleRef.get<ShippingProvider>(SHIPPING_PROVIDER);
       const spy = jest.spyOn(provider, "serviceability");
       await svc("560001").expect(200);
       await svc("560001").expect(200);
       expect(spy).toHaveBeenCalledTimes(1);
       spy.mockRejectedValueOnce(new Error("Shiprocket down"));
-      const down = await svc("600001").expect(503);
-      expect(down.body.code).toBe("SHIPPING_UNAVAILABLE");
+      const down = (await svc("600001").expect(200)).body;
+      expect(down).toMatchObject({ serviceable: true, codAvailable: false });
+      expect(down.options).toHaveLength(1);
       spy.mockRestore();
     });
   });
@@ -179,42 +165,36 @@ describe("T11 shipping & serviceability", () => {
     });
   });
 
-  describe("Shiprocket webhook", () => {
-    const update = {
-      awb: "1091188857722",
-      current_status: "IN TRANSIT",
-      current_status_id: 18,
-      shipment_status: "IN TRANSIT",
-      current_timestamp: "22 10 2026 15:46:09",
-    };
-    const post = (path: string, body: object, token?: string) => {
-      const r = t.http().post(`/v1/webhooks/${path}`);
-      return (token ? r.set("x-api-key", token) : r).send(body);
-    };
-
-    it("checks the token, stores the event once and queues it", async () => {
-      await post("shiprocket", update).expect(401);
-      await post("shiprocket", update, "wrong-token-wrong-token").expect(401);
-      await post("shiprocket", update, TOKEN).expect(200);
-      await post("courier-updates", update, TOKEN).expect(200); // the URL to register in the dashboard; same event → deduped
-      await post("courier-updates", {}, TOKEN).expect(200); // dashboard test ping
-      const events = await model<WebhookEventDoc>(t.moduleRef, WebhookEventDoc.name)
-        .find({ provider: "shiprocket" })
-        .lean();
-      expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({
-        type: "IN TRANSIT",
-        payload: expect.objectContaining({ awb: "1091188857722" }),
+  describe("own delivery (production)", () => {
+    it("delivers to every PIN with one standard estimate and books nothing outside", async () => {
+      const own = new OwnDeliveryProvider(5);
+      await expect(own.serviceability()).resolves.toEqual({
+        serviceable: true,
+        couriers: [{ courierId: "own", name: "SWEAR delivery", days: 5, cod: true, ratePaise: 0 }],
       });
-
-      const queue = worker.get(QueueService).queue(QueueName.WebhooksShiprocket);
-      await waitFor(async () => (await queue.getJobs(["completed"])).length === 1);
-      // Processed by the tracking processor (T13); this AWB matches no order, so nothing else changes.
-      await waitFor(
-        async () =>
-          !!(await model<WebhookEventDoc>(t.moduleRef, WebhookEventDoc.name).findById(events[0]!._id).lean())!
-            .processedAt,
-      );
+      const res = await own.createShipment({
+        orderNumber: "ES-20021",
+        orderDate: new Date(),
+        address: {
+          name: "A B",
+          phone: "+919876543210",
+          line1: "1",
+          line2: "",
+          city: "Hyderabad",
+          state: "Telangana",
+          pin: "502034",
+        },
+        items: [],
+        paymentMethod: "prepaid",
+        totalPaise: 89_900,
+        package: packageFor([{ kind: "brief", units: 1 }]),
+      });
+      expect(res).toEqual({
+        providerOrderId: "ES-20021",
+        shipmentId: "ES-20021",
+        awb: null,
+        courierName: null,
+      });
     });
   });
 });

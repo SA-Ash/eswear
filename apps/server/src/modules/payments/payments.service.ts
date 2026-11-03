@@ -249,6 +249,17 @@ export class PaymentsService {
     return entity.status === "captured" ? entity : null;
   }
 
+  /** The order's payment that still has money on it (captured or partly refunded), newest first. */
+  refundableForOrder(orderId: Types.ObjectId | string) {
+    return this.payments
+      .findOne({
+        orderId: new Types.ObjectId(String(orderId)),
+        status: { $in: ["captured", "partially_refunded"] },
+      })
+      .sort({ createdAt: -1 })
+      .lean<PaymentRecord>();
+  }
+
   findForOrder(orderId: Types.ObjectId | string) {
     return this.payments.findOne({ orderId: new Types.ObjectId(String(orderId)) }).lean<PaymentRecord>();
   }

@@ -9,9 +9,10 @@ import { WebhookIntakeService } from "../../infra/webhooks/webhook-intake.servic
 import { RETURN_TRACKING, type ReturnTracking } from "../returns/return-tracking";
 import { FulfilmentService } from "./fulfilment.service";
 import { InvoiceService } from "./invoice.service";
+import { OrderNotifier } from "./order-notifier";
 import { OrdersService } from "./orders.service";
 
-interface ShiprocketJob {
+interface CourierJob {
   webhookEventId: string;
   payload: { awb?: string | number; current_status?: string; shipment_status?: string };
 }
@@ -25,6 +26,7 @@ export class FulfilmentJobs {
     private readonly fulfilment: FulfilmentService,
     private readonly invoices: InvoiceService,
     private readonly orders: OrdersService,
+    private readonly notifier: OrderNotifier,
     private readonly queues: QueueService,
     private readonly intake: WebhookIntakeService,
     @Optional() @Inject(RETURN_TRACKING) private readonly returns?: ReturnTracking,
@@ -50,6 +52,13 @@ export class FulfilmentJobs {
     await this.fulfilment.notifyConfirmed(order);
   }
 
+  /** Paid order cancelled (staff, or paid after the stock ran out): tell the customer. */
+  @OutboxHandler("OrderCancelled")
+  async onCancelled(payload: OutboxEventMap["OrderCancelled"]): Promise<void> {
+    const order = await this.orders.get(payload.orderId);
+    if (order) await this.notifier.orderMessage(order, "order.cancelled");
+  }
+
   @QueueProcessor(QueueName.Invoices)
   async invoice(job: Job<{ orderId: string }>): Promise<void> {
     await this.invoices.generate(job.data.orderId);
@@ -60,9 +69,9 @@ export class FulfilmentJobs {
     await this.fulfilment.createShipment(job.data.orderId);
   }
 
-  /** Shiprocket tracking webhooks: forward shipments update orders, reverse pickups update returns (T14). */
-  @QueueProcessor(QueueName.WebhooksShiprocket)
-  async tracking(job: Job<ShiprocketJob>): Promise<void> {
+  /** Courier status updates: forward shipments update orders, reverse pickups update returns (T14). */
+  @QueueProcessor(QueueName.CourierUpdates)
+  async tracking(job: Job<CourierJob>): Promise<void> {
     const awb = job.data.payload.awb ? String(job.data.payload.awb) : null;
     const status = job.data.payload.current_status ?? job.data.payload.shipment_status ?? "";
     if (awb && status) {

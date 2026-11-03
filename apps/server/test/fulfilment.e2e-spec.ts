@@ -17,7 +17,6 @@ import {
 } from "./support/create-test-app";
 import { client, type Client, signedInClient } from "./support/users";
 
-const TOKEN = "shiprocket-test-token-1234";
 const BLK = briefSku(5, "black", "M");
 
 describe("T13 fulfilment & order history", () => {
@@ -62,7 +61,6 @@ describe("T13 fulfilment & order history", () => {
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_DIR: dir,
       STORAGE_LOCAL_PUBLIC_BASE: "/v1",
-      SHIPROCKET_WEBHOOK_TOKEN: TOKEN,
     });
     t = await createTestApp();
     worker = await createTestWorker();
@@ -176,18 +174,10 @@ describe("T13 fulfilment & order history", () => {
     expect((await order(o.id))!.timeline).toHaveLength(6);
   });
 
-  it("goes via shipped when the courier skips straight to delivered (real webhook)", async () => {
+  it("goes via shipped when the courier skips straight to delivered", async () => {
     const c = await shopper();
     const o = await paidOrder(c, "skip@example.com");
-    const post = (token: string) =>
-      t.http().post("/v1/webhooks/courier-updates").set("x-api-key", token).send({
-        awb: o.awb,
-        current_status: "DELIVERED",
-        current_status_id: 7,
-        current_timestamp: "23 10 2026 11:00:00",
-      });
-    await post("wrong-token-wrong-token").expect(401);
-    await post(TOKEN).expect(200);
+    await c.post(`/dev/shipments/${o.awb}/delivered`, {}).expect(200);
     await waitFor(async () => (await order(o.id))!.status === "delivered");
     expect((await order(o.id))!.timeline.slice(-2).map((e) => e.status)).toEqual(["shipped", "delivered"]);
     await waitFor(() => mailTo("skip@example.com", /delivered/).length === 1);

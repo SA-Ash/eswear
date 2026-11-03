@@ -69,7 +69,7 @@ export class AlertsService {
   }
 
   /** A webhook failed verification: alerts once ALERT_WEBHOOK_SIGNATURE_FAILURES pile up within 10 minutes. */
-  webhookSignatureFailed(provider: "razorpay" | "shiprocket"): Promise<void> {
+  webhookSignatureFailed(provider: "razorpay"): Promise<void> {
     return this.count(`webhook.signature:${provider}`, 600, this.cfg.ALERT_WEBHOOK_SIGNATURE_FAILURES, {
       severity: "critical",
       title: `${provider} webhooks failing verification`,

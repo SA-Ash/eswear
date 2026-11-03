@@ -18,7 +18,7 @@ export const MOCK_RULES = {
   expressPrefixes: ["11", "40", "50", "56", "60", "70"],
 };
 
-/** Deterministic stand-in for Shiprocket. Records shipments in memory. */
+/** Deterministic stand-in for a courier aggregator (dev/tests). Records shipments in memory. */
 export class MockShippingProvider implements ShippingProvider {
   readonly name = "mock";
   static readonly shipments: (ShipmentRequest & ShipmentResult)[] = [];

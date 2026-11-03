@@ -150,22 +150,15 @@ export const EnvSchema = z
       .optional(),
 
     // ── Shipping (T11) ──
-    /** shiprocket · mock (deterministic rules, dev/tests; see modules/shipping/mock.provider.ts). */
-    SHIPPING_PROVIDER: z.enum(["shiprocket", "mock"]).default("mock"),
-    /** Lets a production build (staging before the Shiprocket account exists) use the mock. */
+    /**
+     * own (we deliver ourselves, every PIN in India; production) · mock
+     * (deterministic courier rules, dev/tests; see modules/shipping/mock.provider.ts).
+     */
+    SHIPPING_PROVIDER: z.enum(["own", "mock"]).default("mock"),
+    /** Lets a production build (staging) use the mock. */
     SHIPPING_ALLOW_MOCK: bool.default(false),
-    /** Warehouse / pickup PIN (the Hyderabad office). */
-    SHIPPING_PICKUP_PIN: z
-      .string()
-      .regex(/^[1-9]\d{5}$/)
-      .default("500032"),
-    SHIPROCKET_BASE_URL: z.url().default("https://apiv2.shiprocket.in/v1/external"),
-    SHIPROCKET_EMAIL: z.string().optional(),
-    SHIPROCKET_PASSWORD: z.string().optional(),
-    /** Pickup location name exactly as set up in the Shiprocket dashboard. */
-    SHIPROCKET_PICKUP_LOCATION: z.string().optional(),
-    /** Token Shiprocket sends as `x-api-key` on tracking webhooks (≥ 16 chars). */
-    SHIPROCKET_WEBHOOK_TOKEN: z.string().min(16).optional(),
+    /** Own delivery: days from dispatch for the estimate (shown as N … N+2 days). */
+    DELIVERY_DAYS: z.coerce.number().int().min(1).max(15).default(5),
 
     // ── Payments (T12) ──
     /** razorpay · mock (dev/tests: no real money; a dev-only endpoint simulates the webhook). */
@@ -227,28 +220,12 @@ export const EnvSchema = z
       "RAZORPAY_WEBHOOK_SECRET",
       "required when PAYMENTS_PROVIDER=razorpay",
     );
-    const shiprocket = env.SHIPPING_PROVIDER === "shiprocket";
-    need(
-      shiprocket && !env.SHIPROCKET_EMAIL,
-      "SHIPROCKET_EMAIL",
-      "required when SHIPPING_PROVIDER=shiprocket",
-    );
-    need(
-      shiprocket && !env.SHIPROCKET_PASSWORD,
-      "SHIPROCKET_PASSWORD",
-      "required when SHIPPING_PROVIDER=shiprocket",
-    );
-    need(
-      shiprocket && !env.SHIPROCKET_PICKUP_LOCATION,
-      "SHIPROCKET_PICKUP_LOCATION",
-      "required when SHIPPING_PROVIDER=shiprocket",
-    );
     if (env.NODE_ENV === "production") {
       need(env.STORAGE_DRIVER === "local", "STORAGE_DRIVER", "must be s3 in production");
       need(
-        !shiprocket && !env.SHIPPING_ALLOW_MOCK,
+        env.SHIPPING_PROVIDER !== "own" && !env.SHIPPING_ALLOW_MOCK,
         "SHIPPING_PROVIDER",
-        "must be shiprocket in production (or set SHIPPING_ALLOW_MOCK on staging)",
+        "must be own in production (or set SHIPPING_ALLOW_MOCK on staging)",
       );
       // The mock provider accepts webhooks signed with a public test secret.
       need(

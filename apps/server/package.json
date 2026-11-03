@@ -34,7 +34,8 @@
     "reviews:moderate": "pnpm build && node dist/scripts/moderate-reviews.js",
     "webhooks:replay": "pnpm build && node dist/scripts/replay-webhooks.js",
     "refill:run": "pnpm build && node dist/scripts/refill-run.js",
-    "refund:manual": "pnpm build && node dist/scripts/manual-refund.js"
+    "refund:manual": "pnpm build && node dist/scripts/manual-refund.js",
+    "orders:import": "pnpm build && node dist/scripts/import-orders.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.906.0",

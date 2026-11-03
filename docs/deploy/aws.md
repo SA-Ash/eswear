@@ -32,7 +32,6 @@ Only free-tier-eligible types can be launched on the free plan: `t3.micro`, `t3.
 - **MongoDB Atlas**: production database name `eswear_prod`, Network Access `0.0.0.0/0` (or the server's Elastic IP).
 - **Live keys**:
   - Razorpay (website registered as `https://eswear.in`);
-  - Shiprocket (API user, pickup `work`);
   - **MSG91 OTP Widget** (widget ID, token and auth key; phone is the only sign-in, so this is required);
   - Resend with `eswear.in` verified.
 - **GitHub**: the `production` environment with a required reviewer (§4).
@@ -144,7 +143,7 @@ After that, add and manage everyone else from **Staff** in the portal. Roles:
 ## 6. Live integrations
 
 - **Razorpay (Live):** webhook `https://api.eswear.in/v1/webhooks/razorpay` with `RAZORPAY_WEBHOOK_SECRET`; events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`. Delete the ngrok webhook.
-- **Shiprocket:** webhook `https://api.eswear.in/v1/webhooks/courier-updates`, token = `SHIPROCKET_WEBHOOK_TOKEN`. Recharge the wallet and turn on auto-pickup.
+- **Delivery:** we deliver ourselves (`SHIPPING_PROVIDER=own`, no courier account). Staff mark orders shipped / out for delivery / delivered, and cancel them, in `/admin/orders`.
 - **Google:** the OAuth client already lists `https://eswear.in`. Sign-in is phone-only for now anyway.
 
 ## 7. Day to day
@@ -170,6 +169,6 @@ On `https://eswear.in`:
 1. Sign up with a phone number: the SMS code arrives. Log out and log in again.
 2. Add a Shield Boxer Brief: it shows ₹899, free delivery, no COD option.
 3. Pay with **UPI QR**, then another order with a **card**. Both show **Paid**; the confirmation email arrives; `docker compose logs api` shows the Razorpay webhook `200`.
-4. Shiprocket shows the shipments with an AWB. Cancel them if they were tests.
+4. In `/admin/orders`, mark one test order **shipped** then **delivered** (the emails arrive), and cancel the other (refund starts; the "cancelled" email arrives).
 5. Refund one payment (`docker compose run --rm api node dist/scripts/manual-refund.js --order ES-… --amount 899 --reason "launch test"`); `refund.processed` arrives.
 6. Contact form and newsletter emails arrive.

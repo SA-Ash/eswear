@@ -7,7 +7,8 @@ import type { OrderMessageData, TemplateKey } from "../notifications/templates";
 import { UsersService } from "../users/users.service";
 import type { OrderRecord } from "./order.schema";
 
-type OrderTemplate = "order.confirmed" | "order.shipped" | "order.out_for_delivery" | "order.delivered";
+type OrderTemplate =
+  "order.confirmed" | "order.shipped" | "order.out_for_delivery" | "order.delivered" | "order.cancelled";
 
 export const itemsSummary = (order: Pick<OrderRecord, "items">) => {
   const [first, ...rest] = order.items;
@@ -44,7 +45,17 @@ export class OrderNotifier {
       trackingUrl: order.shipment?.trackingUrl ?? null,
       orderUrl: this.orderUrl(order),
     };
-    await this.send(template, order, data);
+    await this.send(
+      template,
+      order,
+      template === "order.cancelled"
+        ? {
+            ...data,
+            // Prepaid: everything paid goes back. COD: nothing was collected.
+            refund: order.payment.method === "cod" ? null : formatINR(paise(order.totals.total)),
+          }
+        : data,
+    );
   }
 
   /** "New order" email to the sales inbox (CONTACT_INBOX), after payment. */

@@ -143,6 +143,10 @@ export class OrderDoc {
   @Prop()
   deliveredAt?: Date;
 
+  /** History imported from another system (admin import), one entry per source. */
+  @Prop({ type: [Object], default: undefined })
+  imported?: { source: string; importedAt: Date; fields: Record<string, string> }[];
+
   createdAt: Date;
   updatedAt: Date;
 }

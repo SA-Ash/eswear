@@ -269,11 +269,12 @@ describe("T12 checkout & payments", () => {
 
     const d = await shopper();
     await fill(d);
+    // A PIN with no listed courier still ships (fallback estimate), but prepaid only.
     const far = await placeOrder(
       d,
-      checkoutBody({ address: { ...checkoutBody().address!, pin: "799001" } }),
+      checkoutBody({ paymentMethod: "cod", address: { ...checkoutBody().address!, pin: "799001" } }),
     ).expect(400);
-    expect(far.body.code).toBe("PIN_NOT_SERVICEABLE");
+    expect(far.body.code).toBe("COD_NOT_ALLOWED");
     const noCod = await placeOrder(
       d,
       checkoutBody({ paymentMethod: "cod", address: { ...checkoutBody().address!, pin: "180001" } }),

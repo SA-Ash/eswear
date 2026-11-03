@@ -16,6 +16,11 @@ export interface OrderMessageData {
   orderUrl: string;
 }
 
+/** Order cancelled: `refund` is what goes back to the customer ("₹899"), null when nothing was paid (COD). */
+export interface OrderCancelledData extends OrderMessageData {
+  refund: string | null;
+}
+
 /** New paid order, to the sales inbox (CONTACT_INBOX). */
 export interface NewOrderInternalData {
   orderNumber: string;
@@ -133,6 +138,20 @@ export const orderDelivered = simple<OrderMessageData>({
   cta: "View order",
   whatsapp: "order_delivered",
   vars: (d) => ({ order: d.orderNumber }),
+});
+
+export const orderCancelled = simple<OrderCancelledData>({
+  key: "order.cancelled",
+  subject: (d) => `Order ${d.orderNumber} cancelled`,
+  heading: () => "Your order is cancelled",
+  line: (d) =>
+    `SWEAR order ${d.orderNumber} has been cancelled.${d.refund ? ` Your refund of ${d.refund} will reach your original payment method in 5–7 working days.` : ""}`,
+  body: (d) =>
+    `<p style="margin:0 0 12px">Order <b>${escapeHtml(d.orderNumber)}</b> (${escapeHtml(d.itemsSummary)}) has been cancelled.</p>
+${d.refund ? `<p style="margin:0 0 12px">We've refunded <b>${escapeHtml(d.refund)}</b> to your original payment method. It usually shows up in 5–7 working days.</p>` : ""}<p style="margin:0;color:#6e6d68">Questions? Just reply to this email.</p>`,
+  cta: "View order",
+  whatsapp: "order_cancelled",
+  vars: (d) => ({ order: d.orderNumber, refund: d.refund ?? d.total }),
 });
 
 export const returnRequested = simple<ReturnMessageData>({
