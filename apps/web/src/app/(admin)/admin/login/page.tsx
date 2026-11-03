@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthFrame, { AuthHeading } from "@/components/admin/AuthFrame";
 import { Button, Field, inputClass, Notice } from "@/components/admin/ui";
 import { adminApi } from "@/lib/admin/api";
 import { errorMessage } from "@/lib/api/client";
 
-/** Sign-in: email + password, then a one-time link emailed to the account. */
+/**
+ * Sign-in: email + password. The first time (email not verified yet) we email
+ * a one-time link that finishes it; after that, email + password is enough.
+ */
 export default function AdminLogin() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -21,12 +26,20 @@ export default function AdminLogin() {
     setBusy(true);
     setError("");
     try {
-      const r = await adminApi.post<{ email: string }>("/auth/login", { email, password });
+      const r = await adminApi.post<{ signedIn?: boolean; email: string }>("/auth/login", {
+        email,
+        password,
+      });
+      if (r.data.signedIn) {
+        const next = new URLSearchParams(window.location.search).get("next");
+        router.replace(next?.startsWith("/admin") ? next : "/admin");
+        return;
+      }
       setSentTo(r.data.email);
       setPassword("");
+      setBusy(false);
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
       setBusy(false);
     }
   }
@@ -51,8 +64,9 @@ export default function AdminLogin() {
           title="Check your email"
           sub={
             <>
-              We sent a sign-in link to <b>{sentTo}</b>. Open it to finish signing in (on this device or any
-              other). It works once and expires in 15 minutes.
+              This is your first sign-in, so we sent a link to <b>{sentTo}</b> to confirm the email. Open it
+              to finish signing in (on this device or any other). It works once and expires in 15 minutes.
+              After this, your email and password are enough.
             </>
           }
         />
@@ -81,10 +95,7 @@ export default function AdminLogin() {
   return (
     <AuthFrame>
       <form onSubmit={submit} className="space-y-5">
-        <AuthHeading
-          title="Sign in"
-          sub="Your email and password, then we email you a link to finish signing in."
-        />
+        <AuthHeading title="Sign in" sub="Use your work email and password." />
         {error && <Notice kind="error">{error}</Notice>}
         <Field label="Work email">
           <input

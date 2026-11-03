@@ -60,13 +60,18 @@ export class StaffAuthService {
   ) {}
 
   /**
-   * Sign-in step 1: email + password. Right → a sign-in link goes to the
-   * account's email; the session starts only when it's opened (useLink), so a
-   * leaked password alone isn't enough. Same error for unknown email, wrong
-   * password and inactive accounts; LOGIN_MAX_FAILURES wrong passwords lock
-   * that email for 15 minutes.
+   * Sign-in: email + password. Once the account's email is verified (invite
+   * accepted, a password reset, or an earlier link) that's it: the session
+   * starts. Before that, the FIRST sign-in emails a one-time link and the
+   * session starts only when it's opened (useLink). Same error for unknown
+   * email, wrong password and inactive accounts; LOGIN_MAX_FAILURES wrong
+   * passwords lock that email for 15 minutes.
    */
-  async login(emailRaw: string, password: string, res: Response): Promise<{ email: string }> {
+  async login(
+    emailRaw: string,
+    password: string,
+    res: Response,
+  ): Promise<{ signedIn: true; staff: StaffRecord } | { signedIn: false; email: string }> {
     const email = emailRaw.trim().toLowerCase();
     const failKey = this.redis.key("admin-login-fail", email);
     const failures = Number((await this.redis.client.get(failKey)) ?? 0);
@@ -89,6 +94,12 @@ export class StaffAuthService {
       );
     }
     await this.redis.client.del(failKey);
+    if (s.emailVerifiedAt) {
+      await this.staffModel.updateOne({ _id: s._id }, { $set: { lastLoginAt: new Date() } });
+      res.clearCookie(ADMIN_PENDING_COOKIE, this.accounts.cookieBase());
+      this.accounts.setSession(res, s);
+      return { signedIn: true, staff: s };
+    }
     await this.sendLoginLink(s);
     const pending: PendingClaims = { typ: "admin-pending", sub: s._id.toString(), v: s.sessionVersion ?? 0 };
     const token = jwt.sign(pending, this.cfg.JWT_ACCESS_SECRET, {
@@ -100,7 +111,7 @@ export class StaffAuthService {
       ...this.accounts.cookieBase(),
       maxAge: PENDING_TTL_SEC * 1000,
     });
-    return { email: maskEmail(s.email) };
+    return { signedIn: false, email: maskEmail(s.email) };
   }
 
   /** A new sign-in link for the browser that just entered the password. */

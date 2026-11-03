@@ -54,9 +54,12 @@ describe("admin portal", () => {
     if (cached && (await cached.get("/admin/auth/me")).status === 200) return cached;
     const c = client(t);
     const step1 = await c.post("/admin/auth/login", { email, password }).expect(200);
-    expect(step1.body).toMatchObject({ linkSent: true });
-    expect(step1.body.email).not.toBe(email); // masked
-    await c.post("/admin/auth/link", { token: await linkFor(email) }).expect(200);
+    if (!step1.body.signedIn) {
+      // First sign-in for an unverified email: finish with the emailed link.
+      expect(step1.body).toMatchObject({ linkSent: true });
+      expect(step1.body.email).not.toBe(email); // masked
+      await c.post("/admin/auth/link", { token: await linkFor(email) }).expect(200);
+    }
     sessions.set(key, c);
     return c;
   };
@@ -108,12 +111,13 @@ describe("admin portal", () => {
     expect(a.body.message).toBe(b.body.message);
   });
 
-  it("sign-in needs the emailed link: a password alone gives no session", async () => {
+  it("first sign-in needs the emailed link; after that, email + password is enough", async () => {
     await staffWithPassword("twofa@eswear.test", "twofa-secret-pass");
     const c = client(t);
-    await c
+    const first = await c
       .post("/admin/auth/login", { email: "twofa@eswear.test", password: "twofa-secret-pass" })
       .expect(200);
+    expect(first.body).toEqual({ linkSent: true, email: "tw***@eswear.test" });
     await c.get("/admin/dashboard").expect(401); // not signed in yet
     const token = await linkFor("twofa@eswear.test");
     await c.post("/admin/auth/link", { token: "x".repeat(43) }).expect(400);
@@ -125,9 +129,25 @@ describe("admin portal", () => {
     await phone.get("/admin/dashboard").expect(200);
     // … once.
     await c.post("/admin/auth/link", { token }).expect(400);
-    // The password browser can ask for a new link.
+    // The email is verified now: the next sign-in is immediate, no email.
+    const before = MemoryInbox.sent.length;
+    const again = await client(t)
+      .post("/admin/auth/login", { email: "twofa@eswear.test", password: "twofa-secret-pass" })
+      .expect(200);
+    expect(again.body).toMatchObject({ signedIn: true, email: "twofa@eswear.test", role: "admin" });
+    await new Promise((res) => setTimeout(res, 300));
+    expect(MemoryInbox.sent.length).toBe(before);
+  });
+
+  it("an unverified account can ask for its sign-in link again", async () => {
+    await staffWithPassword("resend@eswear.test", "resend-secret-pass");
+    const c = client(t);
+    await c
+      .post("/admin/auth/login", { email: "resend@eswear.test", password: "resend-secret-pass" })
+      .expect(200);
+    await linkFor("resend@eswear.test");
     await c.post("/admin/auth/login/resend").expect(200);
-    await c.post("/admin/auth/link", { token: await linkFor("twofa@eswear.test") }).expect(200);
+    await c.post("/admin/auth/link", { token: await linkFor("resend@eswear.test") }).expect(200);
     await c.get("/admin/dashboard").expect(200);
     await client(t).post("/admin/auth/login/resend").expect(401); // no password entered here
   });

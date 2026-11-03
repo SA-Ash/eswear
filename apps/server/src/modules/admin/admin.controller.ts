@@ -153,7 +153,10 @@ export class AdminAuthController {
     private readonly staffAuth: StaffAuthService,
   ) {}
 
-  /** Step 1: email + password → a one-time sign-in link is emailed (the session starts when it's opened). */
+  /**
+   * Email + password. Verified email → signed in now. First sign-in (email not
+   * verified yet) → a one-time link is emailed and the session starts when it's opened.
+   */
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @RateLimit(
@@ -161,9 +164,12 @@ export class AdminAuthController {
     { key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-login-ip" },
     { key: "ip", limit: 60, windowSec: 24 * 3600, name: "admin-login-ip-day" },
   )
-  async login(@Body() body: LoginDto, @Res({ passthrough: true }) res: Response) {
-    const { email } = await this.staffAuth.login(body.email, body.password, res);
-    return { linkSent: true, email };
+  async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.staffAuth.login(body.email, body.password, res);
+    if (!r.signedIn) return { linkSent: true, email: r.email };
+    const me = { id: r.staff._id.toString(), email: r.staff.email, name: r.staff.name, role: r.staff.role };
+    await this.staff.audit(me, "auth.login", "", { ip: req.ip });
+    return { signedIn: true, ...me };
   }
 
   @Post("login/resend")

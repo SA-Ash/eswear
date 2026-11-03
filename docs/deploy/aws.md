@@ -136,8 +136,8 @@ cd /opt/eswear && docker compose run --rm api node dist/scripts/create-staff.js 
   --email owner@eswear.in --name "Owner" --role super_admin
 ```
 
-Signing in is the password **and a one-time link emailed to the account** (15 minutes), so only someone
-with the inbox gets in. Five wrong passwords lock that email for 15 minutes. "Forgot password?" emails a
+Signing in is email + password. Until an account's email is verified (accepting the invite or a reset
+link does that), the **first** sign-in also emails a one-time link (15 minutes) that finishes it. Five wrong passwords lock that email for 15 minutes. "Forgot password?" emails a
 reset link. Staff change their own email in **Your account**: password, then a link opened from the current
 address and one from the new address; every session ends and the old address is told.
 
