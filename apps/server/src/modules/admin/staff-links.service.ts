@@ -13,6 +13,7 @@ export type { StaffLinkPurpose };
 export const LINK_TTL_SEC: Record<StaffLinkPurpose, number> = {
   login: 15 * 60,
   invite: 3 * 24 * 3600,
+  activate: 30 * 60,
   reset: 30 * 60,
   email_current: 30 * 60,
   email_new: 30 * 60,
@@ -22,6 +23,7 @@ export const LINK_TTL_SEC: Record<StaffLinkPurpose, number> = {
 const PAGE: Record<StaffLinkPurpose, string> = {
   login: "verify",
   invite: "set-password",
+  activate: "set-password",
   reset: "set-password",
   email_current: "verify",
   email_new: "verify",

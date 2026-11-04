@@ -66,11 +66,15 @@ export class StaffService {
   // ── Accounts ──
 
   /**
-   * New account. Normally there's no password yet: an invite link goes to the
-   * email, and its owner confirms the address and chooses a password
-   * (setPasswordWithLink). `password` is only for tests / `--password` in the script.
+   * New account with a TEMPORARY password (generated unless given), shown once
+   * to whoever created it. Signing in with it emails a link to verify the email
+   * and set a new password (StaffAuthService.login → setPasswordWithLink).
+   * `temporary: false` is for tests only.
    */
-  async create(input: { email: string; name: string; role: StaffRole; password?: string }, by?: string) {
+  async create(
+    input: { email: string; name: string; role: StaffRole; password?: string; temporary?: boolean },
+    by?: string,
+  ) {
     const email = input.email.trim().toLowerCase();
     if (await this.staff.exists({ email })) {
       throw new AppException(
@@ -82,22 +86,22 @@ export class StaffService {
         },
       );
     }
-    if (input.password) this.checkStrength(input.password);
+    const password = input.password ?? generatePassword();
+    this.checkStrength(password);
     const doc = await this.staff.create({
       email,
       name: input.name.trim(),
       role: input.role,
-      // No usable password until the invite is accepted.
-      passwordHash: await hashPassword(input.password ?? generatePassword() + generatePassword()),
+      passwordHash: await hashPassword(password),
+      passwordTemporary: input.temporary ?? true,
       ...(by ? { createdBy: new Types.ObjectId(by) } : {}),
     });
     const s = doc.toObject() as StaffRecord;
-    const inviteUrl = input.password ? null : await this.sendLink(s, "invite");
-    return { staff: staffView(s), inviteSent: !input.password, inviteUrl };
+    return { staff: staffView(s), temporaryPassword: password };
   }
 
   /** Emails a one-time link of `purpose` to the account's address. */
-  private sendLink(s: StaffRecord, purpose: "invite" | "reset") {
+  sendLink(s: StaffRecord, purpose: "invite" | "activate" | "reset") {
     return this.links.send(
       { purpose, staffId: s._id.toString(), email: s.email, v: s.sessionVersion ?? 0 },
       s.name,
@@ -111,12 +115,14 @@ export class StaffService {
   }
 
   /**
-   * Invite / reset link → the new password. Confirms the email, ends every
-   * other session, and returns the account (the caller signs this browser in).
+   * Set-password link (after signing in with a temporary password, forgot
+   * password, or an invite) → the new password replaces the old / temporary
+   * one. Confirms the email, ends every other session, and returns the account
+   * (the caller signs this browser in).
    */
   async setPasswordWithLink(token: string, password: string): Promise<StaffRecord> {
     this.checkStrength(password);
-    const link = await this.links.consume(token, ["invite", "reset"]);
+    const link = await this.links.consume(token, ["invite", "activate", "reset"]);
     const s = await this.staff.findById(link.staffId).lean<StaffRecord>();
     if (!s || !s.active || s.email !== link.email || (s.sessionVersion ?? 0) !== link.v) {
       throw new AppException(
@@ -125,12 +131,25 @@ export class StaffService {
         "This link is no longer valid. Ask for a new one.",
       );
     }
+    if (await verifyPassword(password, s.passwordHash)) {
+      // The link is used up: ask for a new one rather than reusing the old password.
+      throw new AppException(
+        ErrorCode.VALIDATION_FAILED,
+        HttpStatus.BAD_REQUEST,
+        "Choose a new password, not the temporary / old one. Sign in again to get a new link.",
+        { password: "Same as the old password" },
+      );
+    }
     const now = new Date();
     return (await this.staff
       .findByIdAndUpdate(
         s._id,
         {
-          $set: { passwordHash: await hashPassword(password), emailVerifiedAt: s.emailVerifiedAt ?? now },
+          $set: {
+            passwordHash: await hashPassword(password),
+            passwordTemporary: false,
+            emailVerifiedAt: s.emailVerifiedAt ?? now,
+          },
           $inc: { sessionVersion: 1 },
         },
         { new: true },
@@ -174,23 +193,24 @@ export class StaffService {
   }
 
   /**
-   * Super admin resets someone's password: the old one stops working and their
-   * sessions end at once; a reset link goes to their email (nobody else sees a password).
+   * Super admin resets someone's password: a new TEMPORARY password (shown
+   * once to the super admin); the old one and their sessions stop working at
+   * once. Signing in with it emails them a link to set their own.
    */
-  async resetPassword(id: string) {
+  async resetPassword(id: string, password = generatePassword()) {
     await this.get(id);
+    this.checkStrength(password);
     const s = (await this.staff
       .findByIdAndUpdate(
         id,
         {
-          $set: { passwordHash: await hashPassword(generatePassword() + generatePassword()) },
+          $set: { passwordHash: await hashPassword(password), passwordTemporary: true },
           $inc: { sessionVersion: 1 },
         },
         { new: true },
       )
       .lean<StaffRecord>())!;
-    await this.sendLink(s, "reset");
-    return { sent: true, email: s.email };
+    return { email: s.email, temporaryPassword: password };
   }
 
   async changeOwnPassword(id: string, current: string, next: string) {
@@ -208,7 +228,10 @@ export class StaffService {
     this.checkStrength(next);
     await this.staff.updateOne(
       { _id: id },
-      { $set: { passwordHash: await hashPassword(next) }, $inc: { sessionVersion: 1 } },
+      {
+        $set: { passwordHash: await hashPassword(next), passwordTemporary: false },
+        $inc: { sessionVersion: 1 },
+      },
     );
   }
 
@@ -259,7 +282,7 @@ export class StaffService {
     return this.requests.countDocuments({ status: "pending" });
   }
 
-  /** Approve: creates the account with `role` and emails its invite link. */
+  /** Approve: creates the account with `role` and a temporary password (returned once). */
   async approveRequest(id: string, role: StaffRole, by: StaffUser) {
     const r = await this.pendingRequest(id);
     const created = await this.create({ email: r.email, name: r.name, role }, by.id);

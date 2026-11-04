@@ -35,7 +35,7 @@ type AccessRequest = {
 };
 
 /** People who asked to join from /admin/request-access. */
-function AccessRequests({ onApproved }: { onApproved: (email: string) => void }) {
+function AccessRequests({ onApproved }: { onApproved: (email: string, password: string) => void }) {
   const [tab, setTab] = useState<"pending" | "approved" | "declined">("pending");
   const { data, error, reload } = useAdmin<{ items: AccessRequest[] }>(`/staff/requests?status=${tab}`);
   const [roles, setRoles] = useState<Record<string, StaffRole>>({});
@@ -46,8 +46,10 @@ function AccessRequests({ onApproved }: { onApproved: (email: string) => void })
     try {
       if (approve) {
         const role = roles[r.id] ?? "admin";
-        await adminApi.post(`/staff/requests/${r.id}/approve`, { role });
-        onApproved(r.email);
+        const res = await adminApi.post<{ temporaryPassword: string }>(`/staff/requests/${r.id}/approve`, {
+          role,
+        });
+        onApproved(r.email, res.data.temporaryPassword);
       } else {
         if (!window.confirm(`Decline ${r.email}'s request?`)) return;
         await adminApi.post(`/staff/requests/${r.id}/decline`);
@@ -130,8 +132,8 @@ function StaffView() {
   const me = useMe();
   const { data, error, loading, reload } = useAdmin<{ items: StaffRow[] }>("/staff");
   const [form, setForm] = useState({ email: "", name: "", role: "admin" as StaffRole });
-  // Invites / reset links go straight to the person's inbox; nobody here sees a password.
-  const [sent, setSent] = useState<string | null>(null);
+  // A temporary password, shown once. Signing in with it emails them a link to set their own.
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function run(fn: () => Promise<unknown>) {
@@ -161,9 +163,25 @@ function StaffView() {
         ))}
       </div>
 
-      {sent && (
-        <div className="mb-4">
-          <Notice kind="ok">{sent}</Notice>
+      {secret && (
+        <div className="mb-6 rounded-xl border-2 border-accent bg-accent/5 p-4">
+          <p className="text-[13px]">
+            Temporary password for <b>{secret.email}</b>. Shown once: copy it now and give it to them
+            privately.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <code className="rounded bg-white px-3 py-1.5 font-mono text-[15px]">{secret.password}</code>
+            <Button variant="ghost" onClick={() => void navigator.clipboard?.writeText(secret.password)}>
+              Copy
+            </Button>
+            <Button variant="ghost" onClick={() => setSecret(null)}>
+              Done
+            </Button>
+          </div>
+          <p className="mt-2 text-[11px] text-muted">
+            When they sign in with it, we email them a link to verify their email and set their own password;
+            this one stops working then.
+          </p>
         </div>
       )}
       {(error || msg) && (
@@ -173,10 +191,8 @@ function StaffView() {
       )}
 
       <AccessRequests
-        onApproved={(email) => {
-          setSent(
-            `Approved. An invite link went to ${email}: they confirm the address and choose a password.`,
-          );
+        onApproved={(email, password) => {
+          setSecret({ email, password });
           reload();
         }}
       />
@@ -187,10 +203,8 @@ function StaffView() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await adminApi.post("/staff", form);
-              setSent(
-                `Invite sent to ${form.email}. They open the link, confirm the address and choose a password (it works for 3 days).`,
-              );
+              const r = await adminApi.post<{ temporaryPassword: string }>("/staff", form);
+              setSecret({ email: form.email, password: r.data.temporaryPassword });
               setForm({ email: "", name: "", role: "admin" });
             });
           }}
@@ -274,13 +288,15 @@ function StaffView() {
                         onClick={() => {
                           if (
                             !window.confirm(
-                              `Reset ${s.email}'s password? Their current password and sessions stop working now, and a reset link is emailed to them.`,
+                              `Reset ${s.email}'s password? Their current password and sessions stop working now; you get a temporary one to give them.`,
                             )
                           )
                             return;
                           void run(async () => {
-                            await adminApi.post(`/staff/${s.id}/reset-password`);
-                            setSent(`Reset link sent to ${s.email}.`);
+                            const r = await adminApi.post<{ temporaryPassword: string }>(
+                              `/staff/${s.id}/reset-password`,
+                            );
+                            setSecret({ email: s.email, password: r.data.temporaryPassword });
                           });
                         }}
                       >

@@ -4,9 +4,11 @@
  *   pnpm --filter @eswear/server staff:create -- --email ops@eswear.in --name "Ops" --role admin
  *   pnpm --filter @eswear/server staff:create -- --email owner@eswear.in --name "Owner" --role super_admin
  *   pnpm --filter @eswear/server staff:create -- --list
+ *   pnpm --filter @eswear/server staff:create -- --reset --email ops@eswear.in   # new temporary password
  *
- * An invite link is emailed: the person confirms their address and chooses a
- * password (with confirmation). --print-link also prints it (only if email can't reach them).
+ * Prints a TEMPORARY password (or uses --password). Signing in with it emails
+ * the person a link to verify their email and set their own password (typed twice);
+ * the temporary one stops working then.
  * On the server: docker compose exec api node dist/scripts/create-staff.js --email … --role …
  */
 import "reflect-metadata";
@@ -31,25 +33,29 @@ async function main() {
         console.warn(`${s.role.padEnd(12)} ${s.active ? "active  " : "inactive"} ${s.email}  (${s.name})`);
       return;
     }
-    const email = arg("email");
+    const email = arg("email")?.trim().toLowerCase();
+    if (email && process.argv.includes("--reset")) {
+      const target = (await staff.list()).find((x) => x.email === email);
+      if (!target) throw new Error(`No staff account ${email}`);
+      const r = await staff.resetPassword(target.id, arg("password"));
+      console.warn(`${r.email}: new temporary password ${r.temporaryPassword}`);
+      console.warn("Signing in with it emails them a link to verify the email and set their own password.");
+      return;
+    }
     const role = arg("role") as StaffRole | undefined;
     if (!email || !role || !STAFF_ROLES.includes(role)) {
       console.error("Usage: --email <email> --name <name> --role admin|super_admin [--password <pw>]");
       process.exitCode = 1;
       return;
     }
-    const { staff: s, inviteUrl } = await staff.create({
+    const { staff: s, temporaryPassword } = await staff.create({
       email,
       name: arg("name") ?? email.split("@")[0]!,
       role,
       password: arg("password"),
     });
-    console.warn(`Created ${s.role} ${s.email}`);
-    if (inviteUrl) {
-      console.warn(`Invite emailed to ${s.email}: they open it, confirm the address and choose a password.`);
-      // Only if email isn't reaching them: hand this to the person yourself (works once, 3 days).
-      if (process.argv.includes("--print-link")) console.warn(`Invite link: ${inviteUrl}`);
-    }
+    console.warn(`Created ${s.role} ${s.email}, temporary password: ${temporaryPassword}`);
+    console.warn("Signing in with it emails them a link to verify the email and set their own password.");
   } finally {
     await app.close();
   }

@@ -127,19 +127,21 @@ Repo → Settings → Environments → **`production`** → _Required reviewers_
 ## 5b. Admin portal (first deploy)
 
 The portal is at `https://eswear.in/admin` (staff sign in with email + password, not phone OTP).
-Create the first super admin on the server. Nobody sees a password: an **invite link** is emailed to
-that address (Resend must be working), and its owner opens it, confirms the address and chooses a password
-(typed twice):
+Create the first super admin on the server; it prints a **temporary password** once:
 
 ```bash
 cd /opt/eswear && docker compose exec api node dist/scripts/create-staff.js \
   --email owner@eswear.in --name "Owner" --role super_admin
+# new temporary password for an existing account:
+cd /opt/eswear && docker compose exec api node dist/scripts/create-staff.js --reset --email owner@eswear.in
 ```
 
-Signing in is email + password. Until an account's email is verified (accepting the invite or a reset
-link does that), the **first** sign-in also emails a one-time link (15 minutes) that finishes it. Five wrong passwords lock that email for 15 minutes. "Forgot password?" emails a
-reset link. Staff change their own email in **Your account**: password, then a link opened from the current
-address and one from the new address; every session ends and the old address is told.
+Signing in with a temporary password gives no session: it emails a **link to verify the email and set a
+new password** (typed twice, 30 minutes). The new password replaces the temporary one and signs them in;
+after that, email + password is all it takes. "Forgot password?" emails the same kind of link. Five wrong
+passwords lock that email for 15 minutes. Staff change their own email in **Your account**: password, then
+a link opened from the current address and one from the new address; every session ends and the old
+address is told.
 
 After that, add and manage everyone else from **Staff** in the portal. Roles:
 

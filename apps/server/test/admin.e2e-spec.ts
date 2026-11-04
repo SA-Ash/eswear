@@ -65,7 +65,25 @@ describe("admin portal", () => {
   };
 
   const staffWithPassword = (email: string, password: string) =>
-    t.moduleRef.get(StaffService).create({ email, name: email.split("@")[0]!, role: "admin", password });
+    t.moduleRef
+      .get(StaffService)
+      .create({ email, name: email.split("@")[0]!, role: "admin", password, temporary: false });
+
+  /** First sign-in with a temporary password: emailed link → new password (twice) → signed in. */
+  const activate = async (email: string, temporaryPassword: string, newPassword: string) => {
+    const c = client(t);
+    const r = await c.post("/admin/auth/login", { email, password: temporaryPassword }).expect(200);
+    expect(r.body).toMatchObject({ linkSent: true, setPassword: true });
+    await c.get("/admin/dashboard").expect(401); // no session on a temporary password
+    await c
+      .post("/admin/auth/password/set", {
+        token: await linkFor(email),
+        password: newPassword,
+        confirmPassword: newPassword,
+      })
+      .expect(200);
+    return c;
+  };
 
   beforeAll(async () => {
     await useTestEnv({ EMAIL_PROVIDER: "memory", SMS_PROVIDER: "memory", WHATSAPP_PROVIDER: "memory" });
@@ -78,8 +96,15 @@ describe("admin portal", () => {
       name: "Owner",
       role: "super_admin",
       password: pw.super,
+      temporary: false,
     });
-    await staff.create({ email: "ops@eswear.test", name: "Ops", role: "admin", password: pw.admin });
+    await staff.create({
+      email: "ops@eswear.test",
+      name: "Ops",
+      role: "admin",
+      password: pw.admin,
+      temporary: false,
+    });
 
     // One placed order (COD is confirmed at once in the test rules).
     const shopper: Client = await signedInClient(t, "adm-shopper@example.com", { firstName: "Ravi" });
@@ -117,7 +142,7 @@ describe("admin portal", () => {
     const first = await c
       .post("/admin/auth/login", { email: "twofa@eswear.test", password: "twofa-secret-pass" })
       .expect(200);
-    expect(first.body).toEqual({ linkSent: true, email: "tw***@eswear.test" });
+    expect(first.body).toEqual({ linkSent: true, email: "tw***@eswear.test", setPassword: false });
     await c.get("/admin/dashboard").expect(401); // not signed in yet
     const token = await linkFor("twofa@eswear.test");
     await c.post("/admin/auth/link", { token: "x".repeat(43) }).expect(400);
@@ -152,20 +177,23 @@ describe("admin portal", () => {
     await client(t).post("/admin/auth/login/resend").expect(401); // no password entered here
   });
 
-  it("invites: no password is ever shown; the person sets one (twice) from the emailed link", async () => {
+  it("new accounts: temporary password → emailed link → new password (twice) replaces it", async () => {
     const owner = await login("owner@eswear.test", pw.super);
     const created = (
       await owner
         .post("/admin/staff", { email: "invitee@eswear.test", name: "Invitee", role: "admin" })
         .expect(201)
     ).body;
-    expect(created).toEqual({
-      staff: expect.objectContaining({ email: "invitee@eswear.test" }),
-      inviteSent: true,
-    });
-    expect(JSON.stringify(created)).not.toMatch(/token|password/i);
-    const token = await linkFor("invitee@eswear.test");
+    expect(created.staff).toMatchObject({ email: "invitee@eswear.test" });
+    const temp = created.temporaryPassword as string;
+    expect(temp).toMatch(/^\w{4}-\w{4}-\w{4}-\w{4}$/);
+
+    // Signing in with the temporary password gives no session, only an emailed link.
     const c = client(t);
+    const r = await c.post("/admin/auth/login", { email: "invitee@eswear.test", password: temp }).expect(200);
+    expect(r.body).toMatchObject({ linkSent: true, setPassword: true });
+    await c.get("/admin/dashboard").expect(401);
+    const token = await linkFor("invitee@eswear.test");
     const mismatch = await c
       .post("/admin/auth/password/set", {
         token,
@@ -177,14 +205,13 @@ describe("admin portal", () => {
     await c
       .post("/admin/auth/password/set", { token, password: "short", confirmPassword: "short" })
       .expect(400);
-    const me = await c
+    await c
       .post("/admin/auth/password/set", {
         token,
         password: "invitee-pass-1",
         confirmPassword: "invitee-pass-1",
       })
       .expect(200);
-    expect(me.body).toMatchObject({ email: "invitee@eswear.test", role: "admin" });
     await c.get("/admin/dashboard").expect(200);
     await client(t)
       .post("/admin/auth/password/set", {
@@ -193,7 +220,45 @@ describe("admin portal", () => {
         confirmPassword: "invitee-pass-9",
       })
       .expect(400); // used
-    await login("invitee@eswear.test", "invitee-pass-1");
+
+    // The temporary password is gone; the new one signs in directly (no email).
+    await client(t).post("/admin/auth/login", { email: "invitee@eswear.test", password: temp }).expect(401);
+    const direct = await client(t)
+      .post("/admin/auth/login", { email: "invitee@eswear.test", password: "invitee-pass-1" })
+      .expect(200);
+    expect(direct.body).toMatchObject({ signedIn: true });
+  });
+
+  it("the new password can't be the temporary one", async () => {
+    const owner = await login("owner@eswear.test", pw.super);
+    const { temporaryPassword } = (
+      await owner.post("/admin/staff", { email: "same@eswear.test", name: "Same", role: "admin" }).expect(201)
+    ).body;
+    const c = client(t);
+    await c.post("/admin/auth/login", { email: "same@eswear.test", password: temporaryPassword }).expect(200);
+    const r = await c
+      .post("/admin/auth/password/set", {
+        token: await linkFor("same@eswear.test"),
+        password: temporaryPassword,
+        confirmPassword: temporaryPassword,
+      })
+      .expect(400);
+    expect(r.body.message).toMatch(/new password/);
+  });
+
+  it("super admin reset: a new temporary password; the old one and their sessions stop at once", async () => {
+    const owner = await login("owner@eswear.test", pw.super);
+    await staffWithPassword("resetme@eswear.test", "resetme-pass-1");
+    const victim = await login("resetme@eswear.test", "resetme-pass-1");
+    const id = (await victim.get("/admin/auth/me").expect(200)).body.id;
+    const r = (await owner.post(`/admin/staff/${id}/reset-password`).expect(201)).body;
+    expect(r.temporaryPassword).toMatch(/^\w{4}-\w{4}-\w{4}-\w{4}$/);
+    await victim.get("/admin/dashboard").expect(401);
+    await client(t)
+      .post("/admin/auth/login", { email: "resetme@eswear.test", password: "resetme-pass-1" })
+      .expect(401);
+    const back = await activate("resetme@eswear.test", r.temporaryPassword, "resetme-pass-2");
+    await back.get("/admin/dashboard").expect(200);
   });
 
   it("forgot password: same reply for anyone; a reset link ends old sessions", async () => {
@@ -370,14 +435,7 @@ describe("admin portal", () => {
     const created = (
       await owner.post("/admin/staff", { email: "new@eswear.test", name: "New", role: "admin" }).expect(201)
     ).body;
-    const fresh = client(t);
-    await fresh
-      .post("/admin/auth/password/set", {
-        token: await linkFor("new@eswear.test"),
-        password: "new-person-pass",
-        confirmPassword: "new-person-pass",
-      })
-      .expect(200);
+    const fresh = await activate("new@eswear.test", created.temporaryPassword, "new-person-pass");
     await fresh.get("/admin/dashboard").expect(200);
 
     // Deactivating ends their session at once.
@@ -560,15 +618,7 @@ describe("admin portal", () => {
       await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(201)
     ).body;
     expect(approved.staff).toMatchObject({ email: "packer@eswear.test", role: "admin" });
-    expect(approved).not.toHaveProperty("password");
-    const packerBrowser = client(t);
-    await packerBrowser
-      .post("/admin/auth/password/set", {
-        token: await linkFor("packer@eswear.test"),
-        password: "packer-pass-12",
-        confirmPassword: "packer-pass-12",
-      })
-      .expect(200);
+    const packerBrowser = await activate("packer@eswear.test", approved.temporaryPassword, "packer-pass-12");
     await packerBrowser.get("/admin/dashboard").expect(200);
     await owner.post(`/admin/staff/requests/${packer.id}/approve`, { role: "admin" }).expect(409);
 

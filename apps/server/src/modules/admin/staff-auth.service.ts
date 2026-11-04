@@ -71,7 +71,9 @@ export class StaffAuthService {
     emailRaw: string,
     password: string,
     res: Response,
-  ): Promise<{ signedIn: true; staff: StaffRecord } | { signedIn: false; email: string }> {
+  ): Promise<
+    { signedIn: true; staff: StaffRecord } | { signedIn: false; email: string; setPassword: boolean }
+  > {
     const email = emailRaw.trim().toLowerCase();
     const failKey = this.redis.key("admin-login-fail", email);
     const failures = Number((await this.redis.client.get(failKey)) ?? 0);
@@ -94,7 +96,7 @@ export class StaffAuthService {
       );
     }
     await this.redis.client.del(failKey);
-    if (s.emailVerifiedAt) {
+    if (s.emailVerifiedAt && !s.passwordTemporary) {
       await this.staffModel.updateOne({ _id: s._id }, { $set: { lastLoginAt: new Date() } });
       res.clearCookie(ADMIN_PENDING_COOKIE, this.accounts.cookieBase());
       this.accounts.setSession(res, s);
@@ -111,7 +113,7 @@ export class StaffAuthService {
       ...this.accounts.cookieBase(),
       maxAge: PENDING_TTL_SEC * 1000,
     });
-    return { signedIn: false, email: maskEmail(s.email) };
+    return { signedIn: false, email: maskEmail(s.email), setPassword: !!s.passwordTemporary };
   }
 
   /** A new sign-in link for the browser that just entered the password. */
@@ -243,8 +245,16 @@ export class StaffAuthService {
 
   // ── Helpers ──
 
+  /**
+   * Temporary password → a link to verify the email and set a new password
+   * (no session until then). Otherwise (email not verified yet) → a sign-in link.
+   */
   private async sendLoginLink(s: StaffRecord) {
     await this.limit(s.email);
+    if (s.passwordTemporary) {
+      await this.accounts.sendLink(s, "activate");
+      return;
+    }
     await this.links.send(
       { purpose: "login", staffId: s._id.toString(), email: s.email, v: s.sessionVersion ?? 0 },
       s.name,

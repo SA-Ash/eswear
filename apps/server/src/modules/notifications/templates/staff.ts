@@ -48,7 +48,7 @@ export const staffEmailChanged: NotificationTemplate<StaffEmailChangedData> = {
 };
 
 /** What a portal link does (one template, worded per purpose). */
-export type StaffLinkPurpose = "login" | "invite" | "reset" | "email_current" | "email_new";
+export type StaffLinkPurpose = "login" | "invite" | "activate" | "reset" | "email_current" | "email_new";
 
 export interface StaffLinkData {
   purpose: StaffLinkPurpose;
@@ -75,6 +75,12 @@ const LINK_COPY: Record<
     heading: "Set up your admin portal account",
     lead: "An account was created for you on the SWEAR admin portal. Open this link to confirm your email and choose your password.",
     cta: "Set your password",
+  }),
+  activate: () => ({
+    subject: "Verify your email and set your SWEAR admin portal password",
+    heading: "Verify your email",
+    lead: "You signed in to the SWEAR admin portal with a temporary password. Open this link to verify your email and set your own password; the temporary one stops working once you do.",
+    cta: "Verify and set password",
   }),
   reset: () => ({
     subject: "Reset your SWEAR admin portal password",

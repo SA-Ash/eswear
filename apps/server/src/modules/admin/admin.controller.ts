@@ -166,7 +166,7 @@ export class AdminAuthController {
   )
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.staffAuth.login(body.email, body.password, res);
-    if (!r.signedIn) return { linkSent: true, email: r.email };
+    if (!r.signedIn) return { linkSent: true, email: r.email, setPassword: r.setPassword };
     const me = { id: r.staff._id.toString(), email: r.staff.email, name: r.staff.name, role: r.staff.role };
     await this.staff.audit(me, "auth.login", "", { ip: req.ip });
     return { signedIn: true, ...me };
@@ -488,8 +488,8 @@ export class AdminController {
   async createStaff(@CurrentStaff() me: StaffUser, @Body() body: StaffCreateDto) {
     const r = await this.staff.create(body, me.id);
     await this.staff.audit(me, "staff.create", body.email, { role: body.role });
-    // The invite link only ever goes to the new person's inbox.
-    return { staff: r.staff, inviteSent: r.inviteSent };
+    // Shown once to the super admin; signing in with it emails a set-password link.
+    return { staff: r.staff, temporaryPassword: r.temporaryPassword };
   }
 
   @Patch("staff/:id")
@@ -519,7 +519,7 @@ export class AdminController {
   async approve(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ApproveDto) {
     const r = await this.staff.approveRequest(id, body.role, me);
     await this.staff.audit(me, "staff.request_approved", r.staff.email, { role: body.role });
-    return { staff: r.staff, inviteSent: r.inviteSent };
+    return { staff: r.staff, temporaryPassword: r.temporaryPassword };
   }
 
   @Post("staff/requests/:id/decline")

@@ -35,7 +35,14 @@ export class Staff {
   @Prop()
   lastLoginAt?: Date;
 
-  /** Set the first time a code sent to `email` was entered (sign-in or email change). */
+  /**
+   * The password is a temporary one (new account, or reset by a super admin).
+   * Signing in with it emails a link to set a new one; there's no session until then.
+   */
+  @Prop({ default: false })
+  passwordTemporary: boolean;
+
+  /** Set the first time a link sent to `email` was used (sign-in, set-password or email change). */
   @Prop()
   emailVerifiedAt?: Date;
 

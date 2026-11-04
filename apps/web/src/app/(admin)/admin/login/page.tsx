@@ -20,21 +20,27 @@ export default function AdminLogin() {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // Signed in with a temporary password: the link sets a new one.
+  const [needsNewPassword, setNeedsNewPassword] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const r = await adminApi.post<{ signedIn?: boolean; email: string }>("/auth/login", {
-        email,
-        password,
-      });
+      const r = await adminApi.post<{ signedIn?: boolean; email: string; setPassword?: boolean }>(
+        "/auth/login",
+        {
+          email,
+          password,
+        },
+      );
       if (r.data.signedIn) {
         const next = new URLSearchParams(window.location.search).get("next");
         router.replace(next?.startsWith("/admin") ? next : "/admin");
         return;
       }
+      setNeedsNewPassword(!!r.data.setPassword);
       setSentTo(r.data.email);
       setPassword("");
       setBusy(false);
@@ -61,13 +67,21 @@ export default function AdminLogin() {
     return (
       <AuthFrame>
         <AuthHeading
-          title="Check your email"
+          title={needsNewPassword ? "Verify your email" : "Check your email"}
           sub={
-            <>
-              This is your first sign-in, so we sent a link to <b>{sentTo}</b> to confirm the email. Open it
-              to finish signing in (on this device or any other). It works once and expires in 15 minutes.
-              After this, your email and password are enough.
-            </>
+            needsNewPassword ? (
+              <>
+                You signed in with a temporary password. We sent a link to <b>{sentTo}</b>: open it to verify
+                your email and set your own password (typed twice). The temporary password stops working once
+                you do. The link works once and expires in 30 minutes.
+              </>
+            ) : (
+              <>
+                This is your first sign-in, so we sent a link to <b>{sentTo}</b> to confirm the email. Open it
+                to finish signing in (on this device or any other). It works once and expires in 15 minutes.
+                After this, your email and password are enough.
+              </>
+            )
           }
         />
         {error && <Notice kind="error">{error}</Notice>}
