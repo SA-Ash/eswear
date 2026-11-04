@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  COLORS,
   INSEAMS,
+  colorsFor,
+  isFamilyStyle,
   SIZES,
   cartLineFor,
   formatPrice,
@@ -15,6 +16,7 @@ import {
   getStyleByInseam,
   type ColorId,
   type Size,
+  type LiveProduct,
   type Style,
 } from "@/lib/catalog";
 import { saleBadge, usePrices, useSizes, useStock } from "@/lib/live";
@@ -46,13 +48,17 @@ const ACCORDION = [
   },
 ];
 
-export default function ProductDetail({ style }: { style: Style }) {
+export default function ProductDetail({ style, product }: { style: Style; product: LiveProduct | null }) {
+  // This product's colours and info sections (admin portal), else the built-in ones.
+  const COLORS = colorsFor(style.slug);
+  const accordion = product?.accordions.length ? product.accordions : ACCORDION;
+  const showInseams = isFamilyStyle(style.slug) && INSEAMS.length > 1;
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   // The URL is the source of truth for the colour, so the link, the photo and
   // the swatch always agree (shop cards, back/forward, shared links).
-  const colorId: ColorId = COLORS.find((c) => c.id === params.get("color"))?.id ?? "black";
+  const colorId: ColorId = COLORS.find((c) => c.id === params.get("color"))?.id ?? COLORS[0]?.id ?? "black";
   const [size, setSize] = useState<Size>(
     () => SIZES.find((s) => s === params.get("size")) ?? "M",
   );
@@ -113,7 +119,7 @@ export default function ProductDetail({ style }: { style: Style }) {
 
   return (
     <>
-      <ProductGallery images={galleryFor(colorId)} />
+      <ProductGallery images={galleryFor(colorId, style.slug)} />
       <div className="lg:max-w-[460px] lg:pt-4">
         <nav className="text-xs text-muted">
           <Link href="/shop" className="hover:text-ink">Shop</Link> /{" "}
@@ -165,9 +171,9 @@ export default function ProductDetail({ style }: { style: Style }) {
         {/* Inseam */}
         <p className="mt-7 text-xs text-muted">Inseam</p>
         <div className="mt-3 grid grid-cols-3">
-          {INSEAMS.map((i) => {
+          {(showInseams ? INSEAMS : [style.inseam]).map((i) => {
             const active = i === style.inseam;
-            const target = getStyleByInseam(i);
+            const target = active ? style : getStyleByInseam(i);
             return (
               <Link
                 key={i}
@@ -303,7 +309,7 @@ export default function ProductDetail({ style }: { style: Style }) {
         </p>
 
         <div className="mt-8 border-t border-line">
-          {ACCORDION.map((a) => (
+          {accordion.map((a) => (
             <details key={a.title} className="group border-b border-line">
               <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-xs">
                 {a.title}

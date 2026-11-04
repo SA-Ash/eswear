@@ -225,6 +225,8 @@ export class CatalogService {
 
   /** Bundled site photos (`/products/…`) are served by the web app; uploads come from storage. */
   private imageUrl(key: string): Promise<string> | string {
+    // Admin-uploaded photos: public, long-cached (/v1/media, through the website's /api proxy).
+    if (key.startsWith("catalog/")) return `/api/v1/media/${key}`;
     return key.startsWith("/") || key.startsWith("http") ? key : this.storage.signedGetUrl(key);
   }
 }

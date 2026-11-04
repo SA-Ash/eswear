@@ -1,7 +1,9 @@
-// Storefront catalog: names, colours, photos and fallbacks (live stock and
-// prices come from the API). Only LAUNCH_RANGE is on sale; the rest of the
-// range is kept below for later and still resolves for old orders.
-import { LAUNCH_RANGE } from "@eswear/shared";
+// Storefront catalog. Products (names, descriptions, photos, colours, sizes,
+// SKUs) come from the API: the store layout loads them on the server and
+// <CatalogBoot> registers them here (registerProducts), so every lookup below
+// returns what the admin portal set. The built-in data underneath is only the
+// fallback (API unreachable, e.g. during a build) and still resolves old orders.
+import { briefSku, LAUNCH_RANGE, type ColorId as SharedColorId, type Inseam as SharedInseam, type Size as SharedSize } from "@eswear/shared";
 
 export type ColorId = "black" | "graphite" | "navy" | "sand";
 export type Inseam = 3 | 5 | 7;
@@ -32,7 +34,10 @@ const ALL_COLORS: { id: ColorId; name: string; hex: string }[] = [
 const ALL_SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 const ALL_INSEAMS: Inseam[] = [3, 5, 7];
 
-/** On sale now: one style in three colours and five sizes, S–XXL (packages/shared LAUNCH_RANGE). */
+/**
+ * On sale now (colours / sizes across live products). Fallback: packages/shared
+ * LAUNCH_RANGE. Updated in place by registerProducts.
+ */
 export const COLORS = ALL_COLORS.filter((c) => LAUNCH_RANGE.colors.includes(c.id));
 export const SIZES = ALL_SIZES.filter((s) => LAUNCH_RANGE.sizes.includes(s));
 export const INSEAMS = ALL_INSEAMS.filter((i) => LAUNCH_RANGE.inseams.includes(i));
@@ -68,19 +73,94 @@ const ALL_STYLES: Style[] = [
   },
 ];
 
-/** Styles on sale (shop, product pages, review form). */
+/** Styles on sale (shop, product pages, review form). Updated in place by registerProducts. */
 export const STYLES = ALL_STYLES.filter((s) => LAUNCH_RANGE.inseams.includes(s.inseam));
+
+/* ---------- Live products (from the API) ---------- */
+
+/** What the store layout loads per product (serializable; see lib/catalog-server.ts). */
+export type LiveProduct = {
+  slug: string;
+  name: string;
+  inseam: Inseam;
+  description: string;
+  accordions: { title: string; body: string }[];
+  mrpPaise: number;
+  colors: { id: ColorId; name: string; hex: string }[];
+  sizes: Size[];
+  images: { url: string; alt: string; color: string | null }[];
+  /** `color/size` → SKU (style codes differ per product). */
+  skus: Record<string, string>;
+};
+
+const LIVE = new Map<string, LiveProduct>();
+
+/**
+ * Puts the API's products in place of the built-in ones (idempotent, runs
+ * during render on the server and the client with the same data).
+ */
+export function registerProducts(products: LiveProduct[]) {
+  if (!products.length) return;
+  const sig = products.map((p) => `${p.slug}:${p.name}:${p.images.length}:${Object.keys(p.skus).length}`).join("|");
+  if (sig === lastSig) return;
+  lastSig = sig;
+  LIVE.clear();
+  for (const p of products) LIVE.set(p.slug, p);
+  STYLES.splice(0, STYLES.length, ...products.map(toStyle));
+  const colorIds = new Set(products.flatMap((p) => p.colors.map((c) => c.id)));
+  COLORS.splice(0, COLORS.length, ...ALL_COLORS.filter((c) => colorIds.has(c.id)));
+  const sizes = new Set(products.flatMap((p) => p.sizes));
+  SIZES.splice(0, SIZES.length, ...ALL_SIZES.filter((s) => sizes.has(s)));
+  const inseams = new Set(products.map((p) => p.inseam));
+  INSEAMS.splice(0, INSEAMS.length, ...ALL_INSEAMS.filter((i) => inseams.has(i)));
+  POPULARITY.splice(
+    0,
+    POPULARITY.length,
+    ...products.flatMap((p) => p.colors.map((c) => [p.slug, c.id] as [string, ColorId])),
+  );
+}
+let lastSig = "";
+
+const toStyle = (p: LiveProduct): Style => ({
+  slug: p.slug,
+  name: p.name,
+  inseam: p.inseam,
+  description: p.description,
+});
+
+/** The live product (photos, info sections, colours, SKUs), if the API knows it. */
+export const liveProduct = (slug: string) => LIVE.get(slug);
+
+/** A product's colours on sale (live), else every colour on sale. */
+export const colorsFor = (slug: string) => {
+  const p = LIVE.get(slug);
+  return p ? ALL_COLORS.filter((c) => p.colors.some((x) => x.id === c.id)) : COLORS;
+};
+
+/** The SKU for a style / colour / size: the product's own when live, else the built-in scheme. */
+export function skuFor(slug: string, color: ColorId, size: Size): string {
+  const live = LIVE.get(slug)?.skus[`${color}/${size}`];
+  if (live) return live;
+  const inseam = (getStyle(slug)?.inseam ?? 5) as SharedInseam;
+  return briefSku(inseam, color as SharedColorId, size as SharedSize);
+}
 
 // Lookups cover the whole range, so past orders and wishlists still show names.
 export function getStyle(slug: string) {
-  return ALL_STYLES.find((s) => s.slug === slug);
+  const live = LIVE.get(slug);
+  return live ? toStyle(live) : ALL_STYLES.find((s) => s.slug === slug);
 }
+
+/** The built-in 3"/5"/7" family (the product page's inseam switch only links these). */
+export const isFamilyStyle = (slug: string) => ALL_STYLES.some((s) => s.slug === slug);
 
 /** True for a style that's on sale now. */
 export const isLiveStyle = (slug: string) => STYLES.some((s) => s.slug === slug);
 
 export function getStyleByInseam(inseam: Inseam) {
-  return ALL_STYLES.find((s) => s.inseam === inseam)!;
+  return (
+    STYLES.find((s) => s.inseam === inseam && isFamilyStyle(s.slug)) ?? ALL_STYLES.find((s) => s.inseam === inseam)!
+  );
 }
 
 export function getColor(id: string) {
@@ -143,7 +223,7 @@ const ALL_POPULARITY: [string, ColorId][] = [
   ["shield-trunk", "sand"],
   ["shield-long-brief", "sand"],
 ];
-export const POPULARITY = ALL_POPULARITY.filter(
+export const POPULARITY: [string, ColorId][] = ALL_POPULARITY.filter(
   ([slug, color]) => isLiveStyle(slug) && LAUNCH_RANGE.colors.includes(color),
 );
 
@@ -157,13 +237,26 @@ const COLOR_PHOTOS: Partial<Record<ColorId, string>> = {
   navy: "/products/navy.jpg",
 };
 
-export function photoFor(color: ColorId) {
+/** Main photo for a colour: the product's own (live) when `slug` is given or any live product has one. */
+export function photoFor(color: ColorId, slug?: string) {
+  const products = slug ? [LIVE.get(slug)].filter(Boolean) : [...LIVE.values()];
+  for (const p of products as LiveProduct[]) {
+    const img = p.images.find((i) => i.color === color) ?? (slug ? p.images[0] : undefined);
+    if (img) return img.url;
+  }
   return COLOR_PHOTOS[color];
 }
 
 export type GalleryImage = { label: string; src?: string };
 
-export function galleryFor(color: ColorId): GalleryImage[] {
+/** Product page gallery: the product's photos for this colour (plus untagged ones), else the built-in set. */
+export function galleryFor(color: ColorId, slug?: string): GalleryImage[] {
+  const live = slug ? LIVE.get(slug) : undefined;
+  if (live?.images.length) {
+    const forColor = live.images.filter((i) => !i.color || i.color === color);
+    const list = forColor.length ? forColor : live.images;
+    return list.map((i) => ({ label: i.alt, src: i.url }));
+  }
   return [
     { label: "Front, on model", src: COLOR_PHOTOS[color] },
     { label: "In the box", src: "/products/packaging.jpg" },

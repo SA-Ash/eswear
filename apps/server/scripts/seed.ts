@@ -30,6 +30,8 @@ async function main() {
       inventory: model<InventoryItem>(InventoryItem.name),
       sales: model<SaleEvent>(SaleEvent.name),
       cache: app.get(CatalogCache),
+      // Products are edited in the admin portal: only add what's missing.
+      keepExisting: true,
     });
     const coupons = await seedCoupons(model<Coupon>(Coupon.name));
     const content = await app.get(ContentService).seed();

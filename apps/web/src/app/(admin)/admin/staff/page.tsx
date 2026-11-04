@@ -18,7 +18,10 @@ type StaffRow = {
 };
 
 const ROLE_HELP: Record<StaffRole, string> = {
-  admin: "Orders, customers, stock and reviews. No amounts, payments, prices or staff.",
+  sales:
+    "Sales team: orders (update status), customer queries and customers. No catalog, stock, prices, money or staff.",
+  admin:
+    "Everything sales can, plus products (photos, details, MRP), stock and reviews. No amounts, payments, sale prices, coupons or staff.",
   super_admin: "Everything, including revenue, refunds, prices, coupons, staff and the audit log.",
 };
 
@@ -111,6 +114,7 @@ function AccessRequests({ onApproved }: { onApproved: (email: string, password: 
                     onChange={(e) => setRoles({ ...roles, [r.id]: e.target.value as StaffRole })}
                     className={`${inputClass} w-auto`}
                   >
+                    <option value="sales">Sales</option>
                     <option value="admin">Admin</option>
                     <option value="super_admin">Super admin</option>
                   </select>
@@ -149,7 +153,7 @@ function StaffView() {
   return (
     <>
       <PageHeader title="Staff" sub="Who can sign in to this portal, and what they can do." />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {(Object.keys(ROLE_HELP) as StaffRole[]).map((r) => (
           <div
             key={r}
@@ -233,6 +237,7 @@ function StaffView() {
               onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}
               className={inputClass}
             >
+              <option value="sales">Sales</option>
               <option value="admin">Admin</option>
               <option value="super_admin">Super admin</option>
             </select>
@@ -271,18 +276,20 @@ function StaffView() {
                   </div>
                   {!self && (
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
+                      <select
+                        aria-label={`Role for ${s.email}`}
+                        value={s.role}
+                        onChange={(e) =>
                           void run(() =>
-                            adminApi.patch(`/staff/${s.id}`, {
-                              role: s.role === "admin" ? "super_admin" : "admin",
-                            }),
+                            adminApi.patch(`/staff/${s.id}`, { role: e.target.value as StaffRole }),
                           )
                         }
+                        className={`${inputClass} w-auto py-1.5`}
                       >
-                        Make {s.role === "admin" ? "super admin" : "admin"}
-                      </Button>
+                        <option value="sales">Sales</option>
+                        <option value="admin">Admin</option>
+                        <option value="super_admin">Super admin</option>
+                      </select>
                       <Button
                         variant="ghost"
                         onClick={() => {

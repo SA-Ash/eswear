@@ -239,7 +239,7 @@ export default function ShopListing() {
                     mrp={label.mrp}
                     badge={label.badge}
                     imageLabel={`${color.name} ${style.name.replace("Shielded ", "").toLowerCase()}`}
-                    imageSrc={photoFor(color.id)}
+                    imageSrc={photoFor(color.id, style.slug)}
                     extra={<CardSizes slug={style.slug} color={color.id} />}
                     actions={
                       <CardActions

@@ -2,18 +2,10 @@
 
 import { REFILL_ENABLED } from "@/lib/features";
 import { useEffect } from "react";
-import {
-  briefSku,
-  type ColorId as SharedColorId,
-  type Inseam as SharedInseam,
-  type PaymentSession,
-  type RefillBoxView,
-  type RefillPlanView,
-  type Size as SharedSize,
-} from "@eswear/shared";
+import { type PaymentSession, type RefillBoxView, type RefillPlanView } from "@eswear/shared";
 import { api, toApiError } from "./api/client";
 import { checkoutApi } from "./api/shop";
-import { getStyle, getStyleByInseam, type ColorId, type Inseam, type Size } from "./catalog";
+import { getStyleByInseam, skuFor, type ColorId, type Inseam, type Size } from "./catalog";
 import { createStore } from "./local-store";
 import { quoteToSummary, type Summary } from "./pricing";
 import { openRazorpay } from "./razorpay";
@@ -117,8 +109,7 @@ export function toBoxPairs(items: RefillPlanView["items"]): BoxPair[] {
 }
 
 export function pairSku(p: BoxPair): string {
-  const inseam = (getStyle(p.slug)?.inseam ?? 5) as SharedInseam;
-  return briefSku(inseam, p.color as SharedColorId, p.size as SharedSize);
+  return skuFor(p.slug, p.color, p.size);
 }
 
 /** The next box's price at today's prices, as the summary panel's rows. */

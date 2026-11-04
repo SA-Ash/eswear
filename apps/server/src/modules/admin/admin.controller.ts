@@ -18,14 +18,17 @@ import { ApiExcludeController } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
-import { ORDER_STATUSES } from "@eswear/shared";
+import { COLOR_IDS, INSEAMS, ORDER_STATUSES, SIZES } from "@eswear/shared";
 import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
 import { FulfilmentService } from "../orders/fulfilment.service";
 import { AdminService } from "./admin.service";
 import { StaffAuthService } from "./staff-auth.service";
 import { OrderRecordsService } from "./order-records.service";
+import { ProductsAdminService } from "./products-admin.service";
+import { QueriesService } from "./queries.service";
+import { CONTACT_STATUSES } from "../content/content.schema";
 import { STAFF_ROLES } from "./staff.schema";
-import { CurrentStaff, StaffGuard, SuperAdminOnly } from "./staff.guard";
+import { CurrentStaff, MinRole, StaffGuard, SuperAdminOnly } from "./staff.guard";
 import { MIN_PASSWORD, type StaffUser, StaffService } from "./staff.service";
 
 const page = {
@@ -110,6 +113,75 @@ class ImportDto extends createZodDto(
   }),
 ) {}
 class ArchiveQueryDto extends createZodDto(z.object({ source: z.string().max(40).optional(), ...page })) {}
+class QueriesQueryDto extends createZodDto(
+  z.object({
+    status: z.enum([...CONTACT_STATUSES, "open"]).optional(),
+    q: z.string().max(80).optional(),
+    ...page,
+  }),
+) {}
+class ReplyDto extends createZodDto(z.object({ message: z.string().trim().min(2).max(5000) })) {}
+class QueryStatusDto extends createZodDto(z.object({ status: z.enum(CONTACT_STATUSES) })) {}
+const color = z.enum(COLOR_IDS);
+class ProductPatchDto extends createZodDto(
+  z.object({
+    name: z.string().trim().min(2).max(80).optional(),
+    description: z.string().trim().max(2000).optional(),
+    accordions: z
+      .array(z.object({ title: z.string().trim().min(1).max(80), body: z.string().trim().min(1).max(3000) }))
+      .max(10)
+      .optional(),
+    mrpPaise: z.number().int().min(100).max(10_000_000).optional(),
+    hsn: z
+      .string()
+      .regex(/^\d{4,8}$/, "4–8 digits")
+      .optional(),
+    popularity: z.number().int().min(0).max(1000).optional(),
+    keywords: z.string().max(500).optional(),
+    sellsInPacks: z.boolean().optional(),
+    active: z.boolean().optional(),
+  }),
+) {}
+class VariantsDto extends createZodDto(
+  z.object({
+    variants: z
+      .array(z.object({ sku: z.string().max(40), active: z.boolean() }))
+      .min(1)
+      .max(200),
+  }),
+) {}
+class AddVariantsDto extends createZodDto(
+  z.object({ colors: z.array(color).min(1), sizes: z.array(z.enum(SIZES)).min(1) }),
+) {}
+class NewProductDto extends createZodDto(
+  z.object({
+    name: z.string().trim().min(2).max(80),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]{2,60}$/, "Lowercase letters, numbers and dashes")
+      .optional(),
+    styleCode: z.string().regex(/^[A-Za-z]{2,5}$/, "2–5 letters"),
+    inseam: z.union([z.literal(INSEAMS[0]), z.literal(INSEAMS[1]), z.literal(INSEAMS[2])]),
+    description: z.string().trim().max(2000).default(""),
+    mrpPaise: z.number().int().min(100).max(10_000_000),
+    hsn: z
+      .string()
+      .regex(/^\d{4,8}$/)
+      .optional(),
+    colors: z.array(color).min(1),
+    sizes: z.array(z.enum(SIZES)).min(1),
+    sellsInPacks: z.boolean().optional(),
+  }),
+) {}
+class InSaleDto extends createZodDto(z.object({ inSale: z.boolean() })) {}
+class PresignImageDto extends createZodDto(
+  z.object({ contentType: z.string().max(40), size: z.number().int().positive() }),
+) {}
+const imageMeta = { alt: z.string().max(160).default(""), color: color.nullable().optional() };
+class AddImageDto extends createZodDto(z.object({ key: z.string().max(300), ...imageMeta })) {}
+class ImagesDto extends createZodDto(
+  z.object({ images: z.array(z.object({ key: z.string().max(300), ...imageMeta })).max(40) }),
+) {}
 class CancelDto extends createZodDto(z.object({ reason: z.string().min(3).max(200) })) {}
 class SaleDto extends createZodDto(
   z.object({
@@ -147,10 +219,12 @@ class StaffPatchDto extends createZodDto(
 /** Admin portal sign-in (email + password, 8 h cookie). */
 @ApiExcludeController()
 @Controller("admin/auth")
+@MinRole("sales") // me / email / password: every portal account
 export class AdminAuthController {
   constructor(
     private readonly staff: StaffService,
     private readonly staffAuth: StaffAuthService,
+    private readonly queries: QueriesService,
   ) {}
 
   /**
@@ -243,10 +317,11 @@ export class AdminAuthController {
   @Get("me")
   @UseGuards(StaffGuard)
   async me(@CurrentStaff() me: StaffUser) {
-    // Super admins see waiting access requests as a badge in the sidebar.
+    // Sidebar badges: new customer queries (everyone), access requests (super admins).
+    const newQueries = await this.queries.openCount();
     return me.role === "super_admin"
-      ? { ...me, pendingRequests: await this.staff.pendingRequestCount() }
-      : me;
+      ? { ...me, newQueries, pendingRequests: await this.staff.pendingRequestCount() }
+      : { ...me, newQueries };
   }
 
   /** Change your email: password + new address; a link goes to each address and both must be opened. */
@@ -275,7 +350,10 @@ export class AdminAuthController {
   }
 }
 
-/** Operations (admin + super admin) and money/staff (super admin only). */
+/**
+ * Sales (`@MinRole("sales")`: dashboard, orders + status, customers, queries),
+ * admin and up (default: catalog, stock, reviews…), super admin (money, staff).
+ */
 @ApiExcludeController()
 @Controller("admin")
 @UseGuards(StaffGuard)
@@ -284,10 +362,13 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly fulfilment: FulfilmentService,
     private readonly records: OrderRecordsService,
+    private readonly queries: QueriesService,
+    private readonly productsAdmin: ProductsAdminService,
     private readonly staff: StaffService,
   ) {}
 
   @Get("dashboard")
+  @MinRole("sales")
   dashboard(@CurrentStaff() me: StaffUser) {
     return this.admin.dashboard(me);
   }
@@ -295,12 +376,14 @@ export class AdminController {
   // ── Orders ──
 
   @Get("orders")
+  @MinRole("sales")
   orders(@CurrentStaff() me: StaffUser, @Query() q: OrdersQueryDto) {
     return this.admin.listOrders(me, q);
   }
 
   /** CSV of the orders on the current tab / search (all pages). */
   @Get("orders/export")
+  @MinRole("sales")
   async exportOrders(
     @CurrentStaff() me: StaffUser,
     @Query() q: OrdersQueryDto,
@@ -327,11 +410,13 @@ export class AdminController {
   }
 
   @Get("orders/archive")
+  @MinRole("sales")
   archive(@Query() q: ArchiveQueryDto) {
     return this.records.listArchive(q);
   }
 
   @Get("orders/archive/export")
+  @MinRole("sales")
   async exportArchive(@Query() q: ArchiveQueryDto, @Res({ passthrough: true }) res: Response) {
     const csv = await this.records.archiveCsv(q.source);
     sendCsv(res, `eswear-imported-orders-${today()}.csv`);
@@ -339,6 +424,7 @@ export class AdminController {
   }
 
   @Get("orders/:id")
+  @MinRole("sales")
   order(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
     return this.admin.orderDetail(me, id);
   }
@@ -352,6 +438,7 @@ export class AdminController {
 
   /** We deliver ourselves: staff move the order along; the customer gets the matching message. */
   @Post("orders/:id/status")
+  @MinRole("sales")
   @HttpCode(HttpStatus.NO_CONTENT)
   async orderStatus(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: OrderStatusDto) {
     const o = await this.fulfilment.markStatus(id, body.status, body.note);
@@ -381,7 +468,112 @@ export class AdminController {
 
   // ── Customers ──
 
+  // ── Customer queries (sales and up) ──
+
+  @Get("queries")
+  @MinRole("sales")
+  listQueries(@Query() q: QueriesQueryDto) {
+    return this.queries.list(q);
+  }
+
+  @Get("queries/:id")
+  @MinRole("sales")
+  query(@Param("id") id: string) {
+    return this.queries.get(id);
+  }
+
+  /** Emails the answer to the customer; their reply comes back to the team inbox. */
+  @Post("queries/:id/reply")
+  @MinRole("sales")
+  @HttpCode(HttpStatus.OK)
+  async replyQuery(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ReplyDto) {
+    const r = await this.queries.reply(me, id, body.message);
+    await this.staff.audit(me, "query.reply", r.email);
+    return r;
+  }
+
+  @Patch("queries/:id")
+  @MinRole("sales")
+  async queryStatus(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: QueryStatusDto) {
+    const r = await this.queries.setStatus(id, body.status);
+    await this.staff.audit(me, `query.${body.status}`, r.email);
+    return r;
+  }
+
+  // ── Products (admins and super admins) ──
+
+  @Get("products")
+  productList() {
+    return this.productsAdmin.list();
+  }
+
+  @Post("products")
+  async createProduct(@CurrentStaff() me: StaffUser, @Body() body: NewProductDto) {
+    const p = await this.productsAdmin.create(body);
+    await this.staff.audit(me, "product.create", p.slug, { styleCode: body.styleCode.toUpperCase() });
+    return p;
+  }
+
+  /** Before `:id` routes. */
+  @Post("products/images/presign")
+  presignProductImage(@CurrentStaff() me: StaffUser, @Body() body: PresignImageDto) {
+    return this.productsAdmin.presignImage(me, body.contentType, body.size);
+  }
+
+  @Get("products/:id")
+  product(@Param("id") id: string) {
+    return this.productsAdmin.detail(id);
+  }
+
+  @Patch("products/:id")
+  async updateProduct(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ProductPatchDto) {
+    const p = await this.productsAdmin.update(id, body);
+    await this.staff.audit(me, "product.update", p.slug, body);
+    return p;
+  }
+
+  @Put("products/:id/variants")
+  async productVariants(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: VariantsDto) {
+    const p = await this.productsAdmin.setVariants(id, body.variants);
+    await this.staff.audit(me, "product.variants", p.slug, { changes: body.variants.length });
+    return p;
+  }
+
+  @Post("products/:id/variants")
+  async addProductVariants(
+    @CurrentStaff() me: StaffUser,
+    @Param("id") id: string,
+    @Body() body: AddVariantsDto,
+  ) {
+    const p = await this.productsAdmin.addVariants(id, body);
+    await this.staff.audit(me, "product.variants_added", p.slug, body);
+    return p;
+  }
+
+  @Put("products/:id/sale")
+  @SuperAdminOnly()
+  async productSale(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: InSaleDto) {
+    const p = await this.productsAdmin.setInSale(id, body.inSale);
+    await this.staff.audit(me, body.inSale ? "product.sale_added" : "product.sale_removed", p.slug);
+    return p;
+  }
+
+  @Post("products/:id/images")
+  async addProductImage(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: AddImageDto) {
+    const p = await this.productsAdmin.addImage(me, id, body);
+    await this.staff.audit(me, "product.image_added", p.slug);
+    return p;
+  }
+
+  @Put("products/:id/images")
+  async productImages(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: ImagesDto) {
+    const p = await this.productsAdmin.setImages(id, body.images);
+    await this.staff.audit(me, "product.images", p.slug, { count: body.images.length });
+    return p;
+  }
+
   @Get("customers")
+  @MinRole("sales")
   customers(@CurrentStaff() me: StaffUser, @Query() q: SearchQueryDto) {
     return this.admin.listCustomers(me, q);
   }

@@ -121,9 +121,18 @@ export class ContactMessageDoc {
   @Prop({ required: true })
   message: string;
 
+  /** new → replied (a staff answer was emailed) → closed; or spam. */
   @Prop({ default: "new" })
-  status: "new" | "replied" | "spam";
+  status: ContactStatus;
+
+  /** Staff answers, emailed to the customer (admin portal → Queries). */
+  @Prop({ type: [Object], default: [] })
+  replies: { message: string; byEmail: string; byName: string; at: Date }[];
+
+  createdAt: Date;
 }
+export const CONTACT_STATUSES = ["new", "replied", "closed", "spam"] as const;
+export type ContactStatus = (typeof CONTACT_STATUSES)[number];
 export const ContactMessageDocSchema = SchemaFactory.createForClass(ContactMessageDoc);
 
 /** `newsletter_subscribers`: double opt-in. Indexes: email unique · token unique. */

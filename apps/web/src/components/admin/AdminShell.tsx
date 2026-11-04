@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import { adminApi, type Me, ROLE_LABEL } from "@/lib/admin/api";
+import { adminApi, atLeast, type Me, ROLE_LABEL, type StaffRole } from "@/lib/admin/api";
 
 const MeContext = createContext<Me | null>(null);
 
@@ -14,7 +14,13 @@ export function useMe(): Me {
   return me;
 }
 
-type NavItem = { href: string; label: string; icon: ReactNode; superOnly?: boolean };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  minRole: StaffRole;
+  badge?: "queries" | "requests";
+};
 
 const icon = (d: string) => (
   <svg
@@ -32,24 +38,55 @@ const icon = (d: string) => (
 
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "Operations",
+    group: "Sales",
     items: [
-      { href: "/admin", label: "Dashboard", icon: icon("M3 12 12 4l9 8M5 10v10h5v-6h4v6h5V10") },
-      { href: "/admin/orders", label: "Orders", icon: icon("M6 7h12l-1 13H7L6 7Zm3 0a3 3 0 1 1 6 0") },
+      {
+        href: "/admin",
+        label: "Dashboard",
+        icon: icon("M3 12 12 4l9 8M5 10v10h5v-6h4v6h5V10"),
+        minRole: "sales",
+      },
+      {
+        href: "/admin/orders",
+        label: "Orders",
+        icon: icon("M6 7h12l-1 13H7L6 7Zm3 0a3 3 0 1 1 6 0"),
+        minRole: "sales",
+      },
+      {
+        href: "/admin/queries",
+        label: "Customer queries",
+        icon: icon("M4 5h16v11H8l-4 4V5Zm4 5h8"),
+        minRole: "sales",
+        badge: "queries",
+      },
       {
         href: "/admin/customers",
         label: "Customers",
         icon: icon("M16 19a4 4 0 0 0-8 0M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"),
+        minRole: "sales",
+      },
+    ],
+  },
+  {
+    group: "Catalog (admin)",
+    items: [
+      {
+        href: "/admin/products",
+        label: "Products",
+        icon: icon("M4 7h16v13H4V7Zm4 0V4h8v3M9 12h6"),
+        minRole: "admin",
       },
       {
         href: "/admin/inventory",
         label: "Inventory",
         icon: icon("M4 8 12 4l8 4v8l-8 4-8-4V8Zm0 0 8 4 8-4M12 12v8"),
+        minRole: "admin",
       },
       {
         href: "/admin/reviews",
         label: "Reviews",
         icon: icon("m12 4 2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8L12 4Z"),
+        minRole: "admin",
       },
     ],
   },
@@ -60,25 +97,26 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/admin/finance",
         label: "Finance",
         icon: icon("M4 19h16M7 16V9m5 7V5m5 11v-4"),
-        superOnly: true,
+        minRole: "super_admin",
       },
       {
         href: "/admin/pricing",
         label: "Pricing & coupons",
         icon: icon("M3 12V4h8l9 9-8 8-9-9Zm4-4h.01"),
-        superOnly: true,
+        minRole: "super_admin",
       },
       {
         href: "/admin/staff",
         label: "Staff",
         icon: icon("M17 20a5 5 0 0 0-10 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-4v4m2-2h-4"),
-        superOnly: true,
+        minRole: "super_admin",
+        badge: "requests",
       },
       {
         href: "/admin/audit",
         label: "Audit log",
         icon: icon("M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"),
-        superOnly: true,
+        minRole: "super_admin",
       },
     ],
   },
@@ -142,13 +180,23 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             </p>
             <ul className="space-y-0.5">
               {g.items.map((item) => {
-                const locked = item.superOnly && !isSuper;
+                const locked = !atLeast(me.role, item.minRole);
+                const count =
+                  item.badge === "queries"
+                    ? me.newQueries
+                    : item.badge === "requests"
+                      ? me.pendingRequests
+                      : 0;
                 return (
                   <li key={item.href}>
                     {locked ? (
                       <span
                         className="flex cursor-not-allowed items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-white/30"
-                        title="Super admins only"
+                        title={
+                          item.minRole === "super_admin"
+                            ? "Super admins only"
+                            : "Admins and super admins only"
+                        }
                       >
                         {item.icon}
                         <span className="flex-1">{item.label}</span>
@@ -177,12 +225,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                       >
                         {item.icon}
                         <span className="flex-1">{item.label}</span>
-                        {item.href === "/admin/staff" && !!me.pendingRequests && (
+                        {!!count && (
                           <span
                             className="rounded-full bg-accent px-1.5 text-[10px] font-medium text-white"
-                            aria-label={`${me.pendingRequests} access requests waiting`}
+                            aria-label={`${count} waiting`}
                           >
-                            {me.pendingRequests}
+                            {count}
                           </span>
                         )}
                       </Link>

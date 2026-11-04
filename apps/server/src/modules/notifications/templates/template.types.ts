@@ -5,6 +5,8 @@ export interface EmailContent {
   subject: string;
   html: string;
   text: string;
+  /** Where the customer's reply goes (e.g. the team inbox). */
+  replyTo?: string;
 }
 
 /**

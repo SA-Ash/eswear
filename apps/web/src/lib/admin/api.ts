@@ -12,7 +12,10 @@ export const adminApi = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-export type StaffRole = "admin" | "super_admin";
+/** Lowest to highest. A higher role can do everything a lower one can. */
+export type StaffRole = "sales" | "admin" | "super_admin";
+const RANK: Record<StaffRole, number> = { sales: 1, admin: 2, super_admin: 3 };
+export const atLeast = (role: StaffRole, min: StaffRole) => RANK[role] >= RANK[min];
 export type Me = {
   id: string;
   email: string;
@@ -20,9 +23,15 @@ export type Me = {
   role: StaffRole;
   /** Super admins: access requests waiting for a decision. */
   pendingRequests?: number;
+  /** Customer queries nobody has answered yet. */
+  newQueries?: number;
 };
 
-export const ROLE_LABEL: Record<StaffRole, string> = { admin: "Admin", super_admin: "Super admin" };
+export const ROLE_LABEL: Record<StaffRole, string> = {
+  sales: "Sales",
+  admin: "Admin",
+  super_admin: "Super admin",
+};
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 

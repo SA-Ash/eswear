@@ -167,14 +167,20 @@ export class StaffService {
 
   async update(id: string, patch: { name?: string; role?: StaffRole; active?: boolean }, by: StaffUser) {
     const target = await this.get(id);
-    if (target._id.toString() === by.id && (patch.role === "admin" || patch.active === false)) {
+    if (
+      target._id.toString() === by.id &&
+      ((patch.role !== undefined && patch.role !== "super_admin") || patch.active === false)
+    ) {
       throw new AppException(
         ErrorCode.FORBIDDEN,
         HttpStatus.FORBIDDEN,
         "You can't demote or deactivate yourself",
       );
     }
-    if (target.role === "super_admin" && (patch.role === "admin" || patch.active === false)) {
+    if (
+      target.role === "super_admin" &&
+      ((patch.role !== undefined && patch.role !== "super_admin") || patch.active === false)
+    ) {
       await this.keepOneSuperAdmin(target._id);
     }
     const set: Partial<Staff> = {};

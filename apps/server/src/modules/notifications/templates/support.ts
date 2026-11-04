@@ -67,3 +67,31 @@ export const newsletterConfirm: NotificationTemplate<NewsletterConfirmData> = {
     }),
   }),
 };
+
+export interface ContactReplyData {
+  firstName: string;
+  reply: string;
+  /** What they wrote, quoted under the answer. */
+  original: string;
+  staffName: string;
+  replyTo: string;
+}
+
+/** A staff answer to a contact-form message (admin portal → Queries). Replies go to the team inbox. */
+export const contactReply: NotificationTemplate<ContactReplyData> = {
+  category: "transactional",
+  email: (d) => ({
+    subject: "Re: your message to SWEAR",
+    replyTo: d.replyTo,
+    text: `Hi ${d.firstName},\n\n${d.reply}\n\n${d.staffName}, SWEAR\n\n---\nYou wrote:\n${d.original}`,
+    html: emailLayout({
+      preheader: d.reply.slice(0, 100),
+      heading: "A reply from SWEAR",
+      bodyHtml: `<p style="margin:0 0 16px">Hi ${escapeHtml(d.firstName)},</p>
+<p style="margin:0 0 16px">${para(d.reply)}</p>
+<p style="margin:0 0 24px">${escapeHtml(d.staffName)}, SWEAR</p>
+<p style="margin:0 0 6px;color:#6e6d68;font-size:12px">You wrote:</p>
+<p style="margin:0;color:#6e6d68;border-left:2px solid #e2e0d8;padding-left:12px">${para(d.original)}</p>`,
+    }),
+  }),
+};

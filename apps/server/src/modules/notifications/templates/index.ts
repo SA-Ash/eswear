@@ -19,6 +19,8 @@ import {
   type ContactInternalData,
   contactReceived,
   type ContactReceivedData,
+  contactReply,
+  type ContactReplyData,
   newsletterConfirm,
   type NewsletterConfirmData,
 } from "./support";
@@ -55,6 +57,7 @@ export interface TemplateData {
   "refill.payment_failed": RefillMessageData;
   "contact.received": ContactReceivedData;
   "contact.internal": ContactInternalData;
+  "contact.reply": ContactReplyData;
   "newsletter.confirm": NewsletterConfirmData;
   "stock.back_in_stock": BackInStockData;
   "ops.alert": OpsAlertData;
@@ -84,6 +87,7 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "refill.payment_failed": refillPaymentFailed,
   "contact.received": contactReceived,
   "contact.internal": contactInternal,
+  "contact.reply": contactReply,
   "newsletter.confirm": newsletterConfirm,
   "stock.back_in_stock": backInStock,
   "ops.alert": opsAlert,

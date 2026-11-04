@@ -53,7 +53,8 @@ export function briefSku(inseam: Inseam, color: ColorId, size: Size): string {
 /** Accessories have no inseam/colour/size: `ACC-0-{CODE}-OS` (e.g. `ACC-0-WASHBAG-OS`). */
 export const accessorySku = (code: string) => `ACC-0-${code}-OS`;
 
-export const SKU_PATTERN = /^(SBB|STR|SLB|ACC)-\d-[A-Z]+-[A-Z]+$/;
+/** `{STYLE}-{inseam}-{COLOUR}-{SIZE}`; style codes are 2–5 letters (new products pick their own). */
+export const SKU_PATTERN = /^[A-Z]{2,5}-\d-[A-Z]{2,10}-[A-Z0-9]{1,4}$/;
 export const SkuSchema = z.string().regex(SKU_PATTERN, "Unknown SKU");
 
 export const ProductKindSchema = z.enum(["brief", "accessory"]);

@@ -1,7 +1,7 @@
 import { Global, Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { CatalogCache } from "./catalog-cache.service";
-import { CatalogController } from "./catalog.controller";
+import { CatalogController, MediaController } from "./catalog.controller";
 import { CatalogJobs } from "./catalog.jobs";
 import { CatalogService } from "./catalog.service";
 import {
@@ -36,7 +36,7 @@ import { SaleService } from "./sale.service";
 export class CatalogModule {}
 
 /** API: `/v1/products`. */
-@Module({ controllers: [CatalogController] })
+@Module({ controllers: [CatalogController, MediaController] })
 export class CatalogHttpModule {}
 
 /** Worker: crons, outbox handlers, `next.revalidate`. */

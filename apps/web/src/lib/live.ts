@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { briefSku, type PricingPreview, type ProductDetail, type Quote, type QuoteRequest } from "@eswear/shared";
+import { type PricingPreview, type ProductDetail, type Quote, type QuoteRequest } from "@eswear/shared";
 import { catalogApi } from "./api/shop";
 import { quoteToSummary, type Summary } from "./pricing";
 import {
@@ -13,7 +13,9 @@ import {
   formatPrice,
   getStock,
   getStyle,
+  liveProduct,
   packPrice,
+  skuFor,
   shortDate,
   type ColorId,
   type Pack,
@@ -134,7 +136,11 @@ const STATIC_PRICES: Prices = {
 /** Every brief variant of a style costs the same, so one SKU's preview prices the style. */
 const representativeSku = (slug: string) => {
   const style = getStyle(slug);
-  return style ? briefSku(style.inseam, "black", "M") : null;
+  if (!style) return null;
+  // Any SKU of the product prices it (same MRP across colours / sizes).
+  const live = liveProduct(slug);
+  const first = live ? Object.values(live.skus)[0] : undefined;
+  return first ?? skuFor(slug, "black", "M");
 };
 
 function toPrices(p: PricingPreview | undefined): Prices {
@@ -172,7 +178,7 @@ export function useQuote(request: QuoteRequest | null): Quote | undefined {
 /** A Refill box: every pair at the Refill price (picks may mix styles, so one line per pair). */
 export function useBoxQuote(box: { slug: string; color: ColorId; size: Size }[]): Quote | undefined {
   return useQuote({
-    lines: box.map((p, i) => ({ id: String(i), purchaseType: "refill", picks: [briefSku(getStyle(p.slug)!.inseam, p.color, p.size)], qty: 1 })),
+    lines: box.map((p, i) => ({ id: String(i), purchaseType: "refill", picks: [skuFor(p.slug, p.color, p.size)], qty: 1 })),
   });
 }
 

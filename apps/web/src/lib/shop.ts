@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import {
   accessorySku,
-  briefSku,
   type Address as ApiAddress,
   type AddressInput,
   type Cart,
@@ -14,7 +13,7 @@ import {
 } from "@eswear/shared";
 import { errorMessage, toApiError } from "./api/client";
 import { addressesApi, cartApi, catalogApi, wishlistApi } from "./api/shop";
-import { WASH_BAG, getStyle, type CartLine, type ColorId, type Size } from "./catalog";
+import { WASH_BAG, skuFor, type CartLine, type ColorId, type Size } from "./catalog";
 import { clearCheckoutDraft } from "./checkout-draft";
 import { invalidateLiveCatalog } from "./live";
 import { changePlan, refillApi, useCachedRefillPlan } from "./refill";
@@ -170,7 +169,7 @@ function purchaseOf(
   }
   if (item.id === WASH_BAG.id) return { purchaseType: "single" as const, picks: [WASH_BAG_SKU] };
   const v = item.variant!;
-  const sku = briefSku(getStyle(v.slug)!.inseam, v.color, v.size);
+  const sku = skuFor(v.slug, v.color, v.size);
   const threePairs = item.id.includes("-3pack");
   const purchaseType: PurchaseType = item.discount === "refill" ? "refill" : item.discount === "3-pack" ? "pack3" : "single";
   return { purchaseType, picks: threePairs ? [sku, sku, sku] : [sku] };
@@ -351,7 +350,7 @@ const fromView = (w: WishlistItemView): WishlistItem => ({
   price: w.price,
 });
 
-const skuOf = (w: Pick<WishlistItem, "slug" | "color" | "size">) => briefSku(getStyle(w.slug)!.inseam, w.color, w.size);
+const skuOf = (w: Pick<WishlistItem, "slug" | "color" | "size">) => skuFor(w.slug, w.color, w.size);
 
 export function useWishlist(): WishlistItem[] {
   const server = serverWishlistStore.useValue();

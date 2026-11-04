@@ -18,7 +18,8 @@ import type { SaleEvent } from "./sale-event.schema";
 // Seed data matching the storefront (apps/web/src/lib/catalog.ts). Product
 // claims (fabric, lab figures) are placeholders until decisions.md §6 is settled.
 
-const COLORS: Record<ColorId, { name: string; hex: string; photo?: string }> = {
+/** The colour palette (admin "Products" offers these for new variants). */
+export const COLORS: Record<ColorId, { name: string; hex: string; photo?: string }> = {
   black: { name: "Black", hex: "#1c1c1c", photo: "/products/black.jpg" },
   graphite: { name: "Graphite", hex: "#4b4b4d", photo: "/products/graphite.jpg" },
   navy: { name: "Navy", hex: "#1f2b4d", photo: "/products/navy.jpg" },
@@ -177,16 +178,21 @@ export async function seedCatalog(deps: {
   stockOverrides?: Record<string, number>;
   /** The launch sale's discount; the default is LAUNCH_SALE. */
   launchSale?: { percentOff: number; amountOffPaise?: number };
+  /**
+   * Leave products that already exist as they are (only add missing ones).
+   * The production seed uses this: products are edited in the admin portal.
+   */
+  keepExisting?: boolean;
 }): Promise<{ products: number; newSkus: number; saleCreated: boolean }> {
   let newSkus = 0;
   const ids: ProductRecord[] = [];
   for (const p of seedProducts(deps.range, deps.briefMrpPaise)) {
     const doc = await deps.products
-      .findOneAndUpdate(
-        { slug: p.slug },
-        { $set: p },
-        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-      )
+      .findOneAndUpdate({ slug: p.slug }, deps.keepExisting ? { $setOnInsert: p } : { $set: p }, {
+        upsert: true,
+        returnDocument: "after",
+        setDefaultsOnInsert: true,
+      })
       .lean<ProductRecord>();
     ids.push(doc!);
     for (const v of p.variants) {

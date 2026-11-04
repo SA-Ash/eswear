@@ -6,7 +6,8 @@ import { Types } from "mongoose";
  * `super_admin` also sees money (revenue, amounts, payments, refunds, prices,
  * coupons) and manages staff. Enforced by the API, not just the UI.
  */
-export const STAFF_ROLES = ["admin", "super_admin"] as const;
+/** Lowest to highest: sales < admin < super_admin. */
+export const STAFF_ROLES = ["sales", "admin", "super_admin"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 /** `staff`: admin-portal accounts (email + password), separate from customer accounts. */
