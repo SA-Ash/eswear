@@ -23,6 +23,8 @@ import { OrderRecordsService } from "./order-records.service";
 import { ProductsAdminService } from "./products-admin.service";
 import { QueriesService } from "./queries.service";
 import { ContactMessageDoc, ContactMessageDocSchema } from "../content/content.schema";
+import { StaffApplication, StaffApplicationSchema } from "./staff-application.schema";
+import { StaffApplicationsService } from "./staff-applications.service";
 import { StaffAuthService } from "./staff-auth.service";
 import { StaffLinksService } from "./staff-links.service";
 import { StaffGuard } from "./staff.guard";
@@ -57,6 +59,7 @@ export class StaffModule {}
       { name: Coupon.name, schema: CouponSchema },
       { name: OrderArchive.name, schema: OrderArchiveSchema },
       { name: ContactMessageDoc.name, schema: ContactMessageDocSchema },
+      { name: StaffApplication.name, schema: StaffApplicationSchema },
       { name: Staff.name, schema: StaffSchema },
     ]),
   ],
@@ -67,6 +70,7 @@ export class StaffModule {}
     StaffAuthService,
     QueriesService,
     ProductsAdminService,
+    StaffApplicationsService,
     StaffGuard,
   ],
 })

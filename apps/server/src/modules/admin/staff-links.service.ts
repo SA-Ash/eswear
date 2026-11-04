@@ -17,6 +17,7 @@ export const LINK_TTL_SEC: Record<StaffLinkPurpose, number> = {
   reset: 30 * 60,
   email_current: 30 * 60,
   email_new: 30 * 60,
+  apply: 24 * 3600,
 };
 
 /** Which portal page opens each link. */
@@ -27,6 +28,7 @@ const PAGE: Record<StaffLinkPurpose, string> = {
   reset: "set-password",
   email_current: "verify",
   email_new: "verify",
+  apply: "apply/continue",
 };
 
 export interface LinkPayload {
@@ -34,6 +36,7 @@ export interface LinkPayload {
   staffId: string;
   /** The address the link was sent to. */
   email: string;
+  /** `staffId`: the account (or, for `apply`, the application). */
   /** The account's sessionVersion when issued: a password change etc. voids older links. */
   v: number;
   /** Email change: ties both links to one request. */

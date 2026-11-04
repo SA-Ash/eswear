@@ -138,8 +138,8 @@ export default function AdminLogin() {
           <Link href="/admin/forgot-password" className="underline">
             Forgot password?
           </Link>
-          <Link href="/admin/request-access" className="underline">
-            Request access
+          <Link href="/admin/apply" className="underline">
+            Join the sales team
           </Link>
         </div>
       </form>

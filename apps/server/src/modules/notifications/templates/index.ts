@@ -29,6 +29,10 @@ import { opsAlert, type OpsAlertData } from "./ops";
 import {
   staffAccessRequest,
   type StaffAccessRequestData,
+  staffApplicationDecided,
+  type StaffApplicationDecidedData,
+  staffApplicationReceived,
+  type StaffApplicationReceivedData,
   staffEmailChanged,
   type StaffEmailChangedData,
   staffLink,
@@ -64,6 +68,8 @@ export interface TemplateData {
   "staff.access_request": StaffAccessRequestData;
   "staff.email_changed": StaffEmailChangedData;
   "staff.link": StaffLinkData;
+  "staff.application_received": StaffApplicationReceivedData;
+  "staff.application_decided": StaffApplicationDecidedData;
   "account.deleted": AccountDeletedData;
 }
 
@@ -94,6 +100,8 @@ export const TEMPLATES: { [K in TemplateKey]: NotificationTemplate<TemplateData[
   "staff.access_request": staffAccessRequest,
   "staff.email_changed": staffEmailChanged,
   "staff.link": staffLink,
+  "staff.application_received": staffApplicationReceived,
+  "staff.application_decided": staffApplicationDecided,
   "account.deleted": accountDeleted,
 };
 

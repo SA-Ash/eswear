@@ -100,6 +100,33 @@ export class StaffService {
     return { staff: staffView(s), temporaryPassword: password };
   }
 
+  /**
+   * An approved application: the account gets the password the applicant
+   * chose (already hashed) and their verified email, so they sign in directly.
+   */
+  async createFromApplication(
+    input: { email: string; name: string; passwordHash: string; role: StaffRole },
+    by: string,
+  ) {
+    if (await this.staff.exists({ email: input.email })) {
+      throw new AppException(
+        ErrorCode.CONFLICT,
+        HttpStatus.CONFLICT,
+        "A staff account with that email exists",
+      );
+    }
+    const doc = await this.staff.create({
+      email: input.email,
+      name: input.name,
+      role: input.role,
+      passwordHash: input.passwordHash,
+      passwordTemporary: false,
+      emailVerifiedAt: new Date(),
+      createdBy: new Types.ObjectId(by),
+    });
+    return doc.toObject() as StaffRecord;
+  }
+
   /** Emails a one-time link of `purpose` to the account's address. */
   sendLink(s: StaffRecord, purpose: "invite" | "activate" | "reset") {
     return this.links.send(

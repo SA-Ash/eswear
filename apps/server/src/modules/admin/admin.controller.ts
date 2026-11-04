@@ -22,6 +22,8 @@ import { COLOR_IDS, INSEAMS, ORDER_STATUSES, SIZES } from "@eswear/shared";
 import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
 import { FulfilmentService } from "../orders/fulfilment.service";
 import { AdminService } from "./admin.service";
+import { APPLICATION_STATUSES, DOCUMENT_TYPES } from "./staff-application.schema";
+import { StaffApplicationsService } from "./staff-applications.service";
 import { StaffAuthService } from "./staff-auth.service";
 import { OrderRecordsService } from "./order-records.service";
 import { ProductsAdminService } from "./products-admin.service";
@@ -59,6 +61,34 @@ class SetPasswordDto extends createZodDto(
       path: ["confirmPassword"],
       message: "The passwords don't match",
     }),
+) {}
+class ApplyDto extends createZodDto(
+  z
+    .object({
+      name: z.string().trim().min(2).max(80),
+      email: z.email().max(200),
+      phone: z
+        .string()
+        .trim()
+        .regex(/^\+?[0-9 ]{10,15}$/, "A 10-digit mobile number"),
+      about: z.string().trim().max(1000).optional(),
+      password: z.string().min(MIN_PASSWORD, `At least ${MIN_PASSWORD} characters`).max(200),
+      confirmPassword: z.string().max(200),
+    })
+    .refine((b) => b.password === b.confirmPassword, {
+      path: ["confirmPassword"],
+      message: "The passwords don't match",
+    }),
+) {}
+class DocPresignDto extends createZodDto(
+  z.object({ contentType: z.string().max(60), size: z.number().int().positive() }),
+) {}
+class DocAddDto extends createZodDto(
+  z.object({
+    key: z.string().max(300),
+    type: z.enum(DOCUMENT_TYPES),
+    fileName: z.string().max(200).default(""),
+  }),
 ) {}
 class EmailChangeDto extends createZodDto(
   z.object({ newEmail: z.email().max(200), password: z.string().min(1).max(200) }),
@@ -123,6 +153,10 @@ class QueriesQueryDto extends createZodDto(
 class ReplyDto extends createZodDto(z.object({ message: z.string().trim().min(2).max(5000) })) {}
 class QueryStatusDto extends createZodDto(z.object({ status: z.enum(CONTACT_STATUSES) })) {}
 const color = z.enum(COLOR_IDS);
+class ApplicationsQueryDto extends createZodDto(
+  z.object({ status: z.enum([...APPLICATION_STATUSES, "open"]).default("pending") }),
+) {}
+class DeclineDto extends createZodDto(z.object({ reason: z.string().trim().min(3).max(500) })) {}
 class ProductPatchDto extends createZodDto(
   z.object({
     name: z.string().trim().min(2).max(80).optional(),
@@ -225,6 +259,7 @@ export class AdminAuthController {
     private readonly staff: StaffService,
     private readonly staffAuth: StaffAuthService,
     private readonly queries: QueriesService,
+    private readonly applications: StaffApplicationsService,
   ) {}
 
   /**
@@ -302,6 +337,58 @@ export class AdminAuthController {
     this.staff.clearSession(res);
   }
 
+  // ── Applying for a Sales account (public) ──
+
+  /** Step 1: details + password (twice). Same reply whatever the email; a verification link is emailed. */
+  @Post("apply")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RateLimit(
+    { key: "ip", limit: 5, windowSec: 3600, name: "admin-apply" },
+    { key: "body.email", limit: 3, windowSec: 3600, name: "admin-apply-email" },
+  )
+  async apply(@Body() body: ApplyDto) {
+    await this.applications.apply(body);
+    return { received: true };
+  }
+
+  /** Step 2: the emailed link (posted by /admin/apply/continue) → this browser can add documents. */
+  @Post("apply/link")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 20, windowSec: 15 * 60, name: "admin-apply-link" })
+  applyLink(@Body() body: LinkDto, @Res({ passthrough: true }) res: Response) {
+    return this.applications.openWithLink(body.token, res);
+  }
+
+  @Get("apply/me")
+  applyMe(@Req() req: Request) {
+    return this.applications.mine(req);
+  }
+
+  @Post("apply/documents/presign")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ key: "ip", limit: 30, windowSec: 3600, name: "admin-apply-upload" })
+  applyPresign(@Req() req: Request, @Body() body: DocPresignDto) {
+    return this.applications.presignDocument(req, body.contentType, body.size);
+  }
+
+  @Post("apply/documents")
+  @HttpCode(HttpStatus.OK)
+  applyAddDocument(@Req() req: Request, @Body() body: DocAddDto) {
+    return this.applications.addDocument(req, body);
+  }
+
+  @Delete("apply/documents/:docId")
+  applyRemoveDocument(@Req() req: Request, @Param("docId") docId: string) {
+    return this.applications.removeDocument(req, docId);
+  }
+
+  /** Step 3: send it for review (needs an ID proof). */
+  @Post("apply/submit")
+  @HttpCode(HttpStatus.OK)
+  applySubmit(@Req() req: Request) {
+    return this.applications.submit(req);
+  }
+
   /** Public: ask for a portal account. Same reply whatever the email (no enumeration). */
   @Post("request-access")
   @HttpCode(HttpStatus.ACCEPTED)
@@ -317,11 +404,13 @@ export class AdminAuthController {
   @Get("me")
   @UseGuards(StaffGuard)
   async me(@CurrentStaff() me: StaffUser) {
-    // Sidebar badges: new customer queries (everyone), access requests (super admins).
+    // Sidebar badges: new customer queries (everyone), applications (admins+), access requests (super admins).
     const newQueries = await this.queries.openCount();
+    if (me.role === "sales") return { ...me, newQueries };
+    const pendingApplications = await this.applications.pendingCount();
     return me.role === "super_admin"
-      ? { ...me, newQueries, pendingRequests: await this.staff.pendingRequestCount() }
-      : { ...me, newQueries };
+      ? { ...me, newQueries, pendingApplications, pendingRequests: await this.staff.pendingRequestCount() }
+      : { ...me, newQueries, pendingApplications };
   }
 
   /** Change your email: password + new address; a link goes to each address and both must be opened. */
@@ -364,6 +453,7 @@ export class AdminController {
     private readonly records: OrderRecordsService,
     private readonly queries: QueriesService,
     private readonly productsAdmin: ProductsAdminService,
+    private readonly applications: StaffApplicationsService,
     private readonly staff: StaffService,
   ) {}
 
@@ -498,6 +588,45 @@ export class AdminController {
     const r = await this.queries.setStatus(id, body.status);
     await this.staff.audit(me, `query.${body.status}`, r.email);
     return r;
+  }
+
+  // ── Sales account applications (admins and super admins review) ──
+
+  @Get("applications")
+  listApplications(@Query() q: ApplicationsQueryDto) {
+    return this.applications.list(q.status);
+  }
+
+  @Get("applications/:id")
+  application(@Param("id") id: string) {
+    return this.applications.get(id);
+  }
+
+  @Get("applications/:id/documents/:docId")
+  async applicationDocument(
+    @CurrentStaff() me: StaffUser,
+    @Param("id") id: string,
+    @Param("docId") docId: string,
+    @Res() res: Response,
+  ) {
+    await this.staff.audit(me, "application.document_viewed", id, { docId });
+    await this.applications.sendDocument(id, docId, res);
+  }
+
+  @Post("applications/:id/approve")
+  @HttpCode(HttpStatus.OK)
+  async approveApplication(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const a = await this.applications.approve(me, id);
+    await this.staff.audit(me, "application.approved", a.email, { role: a.role });
+    return a;
+  }
+
+  @Post("applications/:id/decline")
+  @HttpCode(HttpStatus.OK)
+  async declineApplication(@CurrentStaff() me: StaffUser, @Param("id") id: string, @Body() body: DeclineDto) {
+    const a = await this.applications.decline(me, id, body.reason);
+    await this.staff.audit(me, "application.declined", a.email, { reason: body.reason });
+    return a;
   }
 
   // ── Products (admins and super admins) ──

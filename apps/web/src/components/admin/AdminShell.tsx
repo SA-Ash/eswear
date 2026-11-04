@@ -19,7 +19,7 @@ type NavItem = {
   label: string;
   icon: ReactNode;
   minRole: StaffRole;
-  badge?: "queries" | "requests";
+  badge?: "queries" | "requests" | "applications";
 };
 
 const icon = (d: string) => (
@@ -68,8 +68,15 @@ const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: "Catalog (admin)",
+    group: "Catalog & team (admin)",
     items: [
+      {
+        href: "/admin/applications",
+        label: "Applications",
+        icon: icon("M7 3h7l5 5v13H7V3Zm7 0v5h5M10 13h6M10 17h6"),
+        minRole: "admin",
+        badge: "applications",
+      },
       {
         href: "/admin/products",
         label: "Products",
@@ -132,6 +139,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     "/admin/verify",
     "/admin/set-password",
     "/admin/forgot-password",
+    "/admin/apply",
+    "/admin/apply/continue",
   ].includes(pathname);
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -186,7 +195,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                     ? me.newQueries
                     : item.badge === "requests"
                       ? me.pendingRequests
-                      : 0;
+                      : item.badge === "applications"
+                        ? me.pendingApplications
+                        : 0;
                 return (
                   <li key={item.href}>
                     {locked ? (

@@ -25,6 +25,8 @@ export type Me = {
   pendingRequests?: number;
   /** Customer queries nobody has answered yet. */
   newQueries?: number;
+  /** Admins+: sales-account applications waiting for review. */
+  pendingApplications?: number;
 };
 
 export const ROLE_LABEL: Record<StaffRole, string> = {

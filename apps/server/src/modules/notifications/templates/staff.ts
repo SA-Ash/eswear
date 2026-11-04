@@ -48,7 +48,8 @@ export const staffEmailChanged: NotificationTemplate<StaffEmailChangedData> = {
 };
 
 /** What a portal link does (one template, worded per purpose). */
-export type StaffLinkPurpose = "login" | "invite" | "activate" | "reset" | "email_current" | "email_new";
+export type StaffLinkPurpose =
+  "login" | "invite" | "activate" | "reset" | "email_current" | "email_new" | "apply";
 
 export interface StaffLinkData {
   purpose: StaffLinkPurpose;
@@ -81,6 +82,12 @@ const LINK_COPY: Record<
     heading: "Verify your email",
     lead: "You signed in to the SWEAR admin portal with a temporary password. Open this link to verify your email and set your own password; the temporary one stops working once you do.",
     cta: "Verify and set password",
+  }),
+  apply: () => ({
+    subject: "Verify your email to continue your SWEAR application",
+    heading: "Verify your email",
+    lead: "Thanks for applying for a SWEAR sales account. Open this link to verify your email, then upload your documents and send the application for review.",
+    cta: "Verify and continue",
   }),
   reset: () => ({
     subject: "Reset your SWEAR admin portal password",
@@ -123,4 +130,54 @@ export const staffLink: NotificationTemplate<StaffLinkData> = {
       }),
     };
   },
+};
+
+export interface StaffApplicationReceivedData {
+  name: string;
+  email: string;
+  phone: string;
+  documents: number;
+  reviewUrl: string;
+}
+
+/** To admins and super admins: an application with documents is waiting for review. */
+export const staffApplicationReceived: NotificationTemplate<StaffApplicationReceivedData> = {
+  category: "transactional",
+  email: (d) => ({
+    subject: `Admin portal: ${d.name} applied for a sales account`,
+    text: `${d.name} <${d.email}>, ${d.phone}, applied for a sales account with ${d.documents} document(s).\n\nReview: ${d.reviewUrl}`,
+    html: emailLayout({
+      preheader: `${d.email} applied for a sales account`,
+      heading: `${d.name} applied for a sales account`,
+      bodyHtml: `<p style="margin:0 0 12px">${escapeHtml(d.email)} · ${escapeHtml(d.phone)} · ${d.documents} document(s)</p>
+<p style="margin:0"><a href="${escapeHtml(d.reviewUrl)}" style="display:inline-block;background:#1c1c1a;color:#ffffff;padding:12px 20px;text-decoration:none;font-size:13px">Review the application</a></p>`,
+    }),
+  }),
+};
+
+export interface StaffApplicationDecidedData {
+  name: string;
+  approved: boolean;
+  reason: string | null;
+  loginUrl: string;
+}
+
+/** To the applicant: approved (sign in with the password you chose) or declined (with the reason). */
+export const staffApplicationDecided: NotificationTemplate<StaffApplicationDecidedData> = {
+  category: "transactional",
+  email: (d) => ({
+    subject: d.approved ? "Your SWEAR sales account is ready" : "Your SWEAR application",
+    text: d.approved
+      ? `Hi ${d.name},\n\nYour application was approved. Sign in with your email and the password you chose: ${d.loginUrl}`
+      : `Hi ${d.name},\n\nYour application for a SWEAR sales account wasn't approved.${d.reason ? `\n\nReason: ${d.reason}` : ""}\n\nYou can apply again with updated documents.`,
+    html: emailLayout({
+      preheader: d.approved ? "Your application was approved" : "About your application",
+      heading: d.approved ? "Your account is ready" : "About your application",
+      bodyHtml: d.approved
+        ? `<p style="margin:0 0 16px">Hi ${escapeHtml(d.name)}, your application was approved. Sign in with your email and the password you chose.</p>
+<p style="margin:0"><a href="${escapeHtml(d.loginUrl)}" style="display:inline-block;background:#1c1c1a;color:#ffffff;padding:12px 20px;text-decoration:none;font-size:13px">Sign in</a></p>`
+        : `<p style="margin:0 0 12px">Hi ${escapeHtml(d.name)}, your application for a SWEAR sales account wasn't approved.</p>
+${d.reason ? `<p style="margin:0 0 12px;border-left:2px solid #e2e0d8;padding-left:12px">${escapeHtml(d.reason)}</p>` : ""}<p style="margin:0;color:#6e6d68">You can apply again with updated documents.</p>`,
+    }),
+  }),
 };
