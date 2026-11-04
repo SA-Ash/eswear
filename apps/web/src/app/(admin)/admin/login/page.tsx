@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthFrame, { AuthHeading } from "@/components/admin/AuthFrame";
 import { Button, Field, inputClass, Notice } from "@/components/admin/ui";
-import { adminApi } from "@/lib/admin/api";
+import { adminApi, landingFor, nextParam, type StaffRole } from "@/lib/admin/api";
 import { errorMessage } from "@/lib/api/client";
 
 /**
@@ -28,16 +28,18 @@ export default function AdminLogin() {
     setBusy(true);
     setError("");
     try {
-      const r = await adminApi.post<{ signedIn?: boolean; email: string; setPassword?: boolean }>(
-        "/auth/login",
-        {
-          email,
-          password,
-        },
-      );
+      const r = await adminApi.post<{
+        signedIn?: boolean;
+        email: string;
+        role?: StaffRole;
+        setPassword?: boolean;
+      }>("/auth/login", {
+        email,
+        password,
+      });
       if (r.data.signedIn) {
-        const next = new URLSearchParams(window.location.search).get("next");
-        router.replace(next?.startsWith("/admin") ? next : "/admin");
+        // Land by role (from the account in the database): Sales on orders, admins on the dashboard.
+        router.replace(landingFor(r.data.role ?? "sales", nextParam()));
         return;
       }
       setNeedsNewPassword(!!r.data.setPassword);

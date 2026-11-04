@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import AuthFrame, { AuthHeading } from "@/components/admin/AuthFrame";
 import { Loading, Notice } from "@/components/admin/ui";
-import { adminApi } from "@/lib/admin/api";
+import { adminApi, landingFor, type StaffRole } from "@/lib/admin/api";
 import { errorMessage } from "@/lib/api/client";
 
-type LinkResult = { kind: "login" } | { kind: "email_change"; done: boolean; email: string };
+type LinkResult = { kind: "login"; role: StaffRole } | { kind: "email_change"; done: boolean; email: string };
 
 /**
  * Where emailed sign-in and email-change links land. The token is posted from
@@ -30,7 +30,7 @@ export default function VerifyLink() {
     window.history.replaceState(null, "", "/admin/verify");
     adminApi.post<LinkResult>("/auth/link", { token }).then(
       (r) => {
-        if (r.data.kind === "login") router.replace("/admin");
+        if (r.data.kind === "login") router.replace(landingFor(r.data.role));
         else setState({ result: r.data });
       },
       (e) => setState({ error: errorMessage(e) }),

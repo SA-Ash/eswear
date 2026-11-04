@@ -16,6 +16,55 @@ export const adminApi = axios.create({
 export type StaffRole = "sales" | "admin" | "super_admin";
 const RANK: Record<StaffRole, number> = { sales: 1, admin: 2, super_admin: 3 };
 export const atLeast = (role: StaffRole, min: StaffRole) => RANK[role] >= RANK[min];
+
+/** Portal sections above Sales (same rules as the API's @MinRole); everything else is open to every role. */
+const SECTION_MIN_ROLE: [string, StaffRole][] = [
+  ["/admin/applications", "admin"],
+  ["/admin/products", "admin"],
+  ["/admin/inventory", "admin"],
+  ["/admin/reviews", "admin"],
+  ["/admin/finance", "super_admin"],
+  ["/admin/pricing", "super_admin"],
+  ["/admin/staff", "super_admin"],
+  ["/admin/audit", "super_admin"],
+];
+
+/** The lowest role that may open `path`. */
+export function minRoleFor(path: string): StaffRole {
+  return (
+    SECTION_MIN_ROLE.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1] ?? "sales"
+  );
+}
+
+/** Where each role lands after signing in: Sales on their work (orders), admins and super admins on the dashboard. */
+export const homeFor = (role: StaffRole) => (role === "sales" ? "/admin/orders" : "/admin");
+
+const PUBLIC = [
+  "/admin/login",
+  "/admin/verify",
+  "/admin/set-password",
+  "/admin/forgot-password",
+  "/admin/apply",
+  "/admin/request-access",
+];
+
+/**
+ * After signing in: the page they were sent away from (`?next=`) if their role
+ * may open it, else their role's home.
+ */
+export function landingFor(role: StaffRole, next?: string | null): string {
+  const ok =
+    !!next &&
+    next.startsWith("/admin") &&
+    !next.startsWith("//") &&
+    !PUBLIC.some((p) => next === p || next.startsWith(`${p}/`) || next.startsWith(`${p}?`)) &&
+    atLeast(role, minRoleFor(next.split("?")[0]!));
+  return ok ? next! : homeFor(role);
+}
+
+/** `?next=` of the current URL (sign-in pages). */
+export const nextParam = () =>
+  typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
 export type Me = {
   id: string;
   email: string;

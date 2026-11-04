@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthFrame, { AuthHeading } from "@/components/admin/AuthFrame";
 import { Button, Field, inputClass, Notice } from "@/components/admin/ui";
-import { adminApi } from "@/lib/admin/api";
+import { adminApi, landingFor, type StaffRole } from "@/lib/admin/api";
 import { errorMessage } from "@/lib/api/client";
 
 const MIN = 10;
@@ -33,8 +33,8 @@ export default function SetPassword() {
     setBusy(true);
     setError("");
     try {
-      await adminApi.post("/auth/password/set", { token, ...form });
-      router.replace("/admin");
+      const r = await adminApi.post<{ role: StaffRole }>("/auth/password/set", { token, ...form });
+      router.replace(landingFor(r.data.role));
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);

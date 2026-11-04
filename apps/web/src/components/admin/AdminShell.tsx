@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import { adminApi, atLeast, type Me, ROLE_LABEL, type StaffRole } from "@/lib/admin/api";
+import { adminApi, atLeast, homeFor, type Me, minRoleFor, ROLE_LABEL, type StaffRole } from "@/lib/admin/api";
 
 const MeContext = createContext<Me | null>(null);
 
@@ -148,7 +148,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (onLogin) return;
     adminApi.get<Me>("/auth/me").then(
-      (r) => setMe(r.data),
+      (r) => {
+        setMe(r.data);
+        // A page above their role (typed URL, old link): send them to their own home instead.
+        if (!atLeast(r.data.role, minRoleFor(pathname))) router.replace(homeFor(r.data.role));
+      },
       () => {
         setMe(null);
         router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
@@ -157,10 +161,10 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [onLogin, pathname, router]);
 
   if (onLogin) return <>{children}</>;
-  if (!me) {
+  if (!me || !atLeast(me.role, minRoleFor(pathname))) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg text-[13px] text-muted">
-        {me === null ? "Redirecting to sign in…" : "Loading the portal…"}
+        {me === null ? "Redirecting to sign in…" : me ? "Taking you to your page…" : "Loading the portal…"}
       </div>
     );
   }
