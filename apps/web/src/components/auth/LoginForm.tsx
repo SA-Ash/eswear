@@ -76,7 +76,8 @@ export default function LoginForm({
       if (via === "google") res = await authApi.google(googleToken!);
       else res = await authApi.login(id.trim(), password, remember);
       setSignedIn(res.user);
-      if (res.isNew && onNewGoogleAccount) return onNewGoogleAccount(res);
+      // New account, or one that never gave a name: finish the details step first.
+      if ((res.isNew || !res.user.firstName) && onNewGoogleAccount) return onNewGoogleAccount(res);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -297,7 +298,8 @@ function OtpLoginFields({
         ? await authApi.msg91(await msg91VerifyOtp(code, reqId), remember)
         : await authApi.loginWithOtp(phone.trim(), code, remember);
       setSignedIn(res.user);
-      if (res.isNew && onNewAccount) return onNewAccount(res);
+      // New account, or one that never gave a name: finish the details step first.
+      if ((res.isNew || !res.user.firstName) && onNewAccount) return onNewAccount(res);
       onDone();
     } catch (err) {
       setError(errorMessage(err));

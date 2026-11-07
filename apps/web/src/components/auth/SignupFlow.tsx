@@ -201,7 +201,7 @@ export default function SignupFlow({
       try {
         const res = await authApi.msg91(await msg91VerifyOtp(digits.join(""), reqId));
         setSignedIn(res.user);
-        if (!res.isNew) {
+        if (!res.isNew && res.user.firstName) {
           onDone({ firstName: res.user.firstName, addressSaved: false });
           return;
         }
@@ -250,20 +250,18 @@ export default function SignupFlow({
   const optEmailError =
     optEmail.trim() && !isEmail(optEmail) ? "Enter a valid email or leave it empty" : undefined;
 
-  // The account is created here, with the name (or without, on Skip).
-  // Google accounts already exist: the name is saved to the profile instead.
-  async function submitName(skip = false) {
+  // The account is created here, with the name (required: orders and deliveries need it).
+  // Accounts that already exist (MSG91 phone, Google) save it to the profile instead.
+  async function submitName() {
     setSubmitted(true);
-    if (!skip && (!first.trim() || optEmailError)) return;
+    if (!first.trim() || optEmailError) return;
     setBusy(true);
     setError(null);
     if (viaGoogle) {
       try {
-        const me = skip
-          ? null
-          : await accountApi.updateProfile({ firstName: first.trim(), lastName: last.trim() });
-        if (me) setSignedIn(me);
-        const names = { firstName: me?.firstName ?? first.trim(), lastName: me?.lastName ?? last.trim() };
+        const me = await accountApi.updateProfile({ firstName: first.trim(), lastName: last.trim() });
+        setSignedIn(me);
+        const names = { firstName: me.firstName, lastName: me.lastName };
         if (includeAddress) go(5);
         else finish(false, names);
       } catch (err) {
@@ -277,7 +275,8 @@ export default function SignupFlow({
       const res = await authApi.signup({
         signupToken,
         ...(PASSWORDLESS_AUTH ? {} : { password }),
-        ...(skip ? {} : { firstName: first.trim(), lastName: last.trim() }),
+        firstName: first.trim(),
+        lastName: last.trim(),
         keepLoggedIn: true,
       });
       setSignedIn(res.user);
@@ -342,8 +341,8 @@ export default function SignupFlow({
     try {
       const res = await authApi.google(token);
       setSignedIn(res.user);
-      if (!res.isNew) {
-        // Already had an account: just logged in.
+      if (!res.isNew && res.user.firstName) {
+        // Already had an account (with a name): just logged in.
         onDone({ firstName: res.user.firstName, addressSaved: false });
         return;
       }
@@ -362,19 +361,18 @@ export default function SignupFlow({
     }
   }
 
-  // A Google account is created already: Back from its name step leaves the flow.
+  // The account already exists on its details step (phone / Google): the name is
+  // required, so there's no Back out of it.
   const firstStep = PHONE_ONLY_AUTH ? 1 : 0;
   const back =
-    step === firstStep || (viaGoogle && step === 4)
-      ? onBack
-      : () => go(PASSWORDLESS_AUTH && step === 4 ? 2 : step - 1);
+    viaGoogle && step === 4
+      ? undefined
+      : step === firstStep
+        ? onBack
+        : () => go(PASSWORDLESS_AUTH && step === 4 ? 2 : step - 1);
   const right =
     step === firstStep ? (
       firstStepRight
-    ) : step === 4 ? (
-      <button type="button" onClick={() => submitName(true)} className="text-ink/70 hover:text-ink">
-        Skip
-      </button>
     ) : step === 5 ? (
       <button type="button" onClick={() => submitAddress(true)} className="text-ink/70 hover:text-ink">
         Skip for now
@@ -717,11 +715,11 @@ export default function SignupFlow({
           }}
           className="mt-6"
         >
-          <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">What should we call you?</h1>
+          <h1 className="font-serif text-[clamp(2.25rem,4vw,3rem)] leading-none">Your details</h1>
           <p className="mt-3 text-[13px] text-ink/75">
             {namesFromMail
               ? "We filled this in from your email. Change it if it's not right."
-              : "Add your name for orders and deliveries."}
+              : "We need your name for orders and deliveries."}
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <label className="block text-ink/80">
