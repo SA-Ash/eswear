@@ -21,6 +21,7 @@ import { z } from "zod";
 import { COLOR_IDS, INSEAMS, ORDER_STATUSES, SIZES } from "@eswear/shared";
 import { RateLimit } from "../../common/rate-limit/rate-limit.decorator";
 import { FulfilmentService } from "../orders/fulfilment.service";
+import { PrivacyService } from "../users/privacy.service";
 import { AdminService } from "./admin.service";
 import { APPLICATION_STATUSES, DOCUMENT_TYPES } from "./staff-application.schema";
 import { StaffApplicationsService } from "./staff-applications.service";
@@ -455,6 +456,7 @@ export class AdminController {
     private readonly productsAdmin: ProductsAdminService,
     private readonly applications: StaffApplicationsService,
     private readonly staff: StaffService,
+    private readonly privacy: PrivacyService,
   ) {}
 
   @Get("dashboard")
@@ -705,6 +707,22 @@ export class AdminController {
   @MinRole("sales")
   customers(@CurrentStaff() me: StaffUser, @Query() q: SearchQueryDto) {
     return this.admin.listCustomers(me, q);
+  }
+
+  @Get("customers/:id")
+  @MinRole("sales")
+  customer(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    return this.admin.customerDetail(me, id);
+  }
+
+  /** Erases the customer's personal data (same as their own "Delete account"); orders stay for tax. */
+  @Delete("customers/:id")
+  @SuperAdminOnly()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteCustomer(@CurrentStaff() me: StaffUser, @Param("id") id: string) {
+    const c = await this.admin.customerDetail(me, id);
+    await this.privacy.delete(c.id, undefined, true);
+    await this.staff.audit(me, "customer.deleted", c.id, { phone: c.phone, email: c.email, name: c.name });
   }
 
   // ── Inventory ──

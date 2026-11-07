@@ -9,5 +9,6 @@ import { PrivacyService } from "./privacy.service";
   imports: [UploadsModule],
   controllers: [MeController, AddressesController],
   providers: [PrivacyService],
+  exports: [PrivacyService],
 })
 export class MeModule {}

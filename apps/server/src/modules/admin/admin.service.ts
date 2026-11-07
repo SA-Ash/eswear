@@ -72,7 +72,10 @@ export class AdminService {
       this.orders.countDocuments({ status: { $in: IN_TRANSIT } }),
       this.inventory.find({}, { sku: 1, available: 1, lowStockThreshold: 1 }).lean(),
       this.reviews.countDocuments({ createdAt: { $gte: new Date(now - 7 * DAY) } }),
-      this.users.countDocuments({ createdAt: { $gte: new Date(now - 7 * DAY) } }),
+      this.users.countDocuments({
+        createdAt: { $gte: new Date(now - 7 * DAY) },
+        deletedAt: { $exists: false },
+      }),
       this.orders
         .find({ status: { $in: PLACED_STATUSES } })
         .sort({ placedAt: -1 })
@@ -245,7 +248,7 @@ export class AdminService {
   // ── Customers ──
 
   async listCustomers(by: StaffUser, q: { q?: string; page: number; pageSize: number }) {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
     const term = q.q?.trim();
     if (term) {
       const re = new RegExp(escapeRe(term), "i");
@@ -310,6 +313,49 @@ export class AdminService {
       page: q.page,
       pageSize: q.pageSize,
       total,
+    };
+  }
+
+  /** One customer: contact details and their latest four orders (admin portal pop-up). */
+  async customerDetail(by: StaffUser, id: string) {
+    const user = await this.users
+      .findOne(
+        { _id: oid(id, "Customer"), deletedAt: { $exists: false } },
+        { firstName: 1, lastName: 1, phone: 1, email: 1, createdAt: 1, addresses: 1 },
+      )
+      .lean();
+    if (!user) throw notFound("Customer");
+    const placed = { userId: user._id, status: { $in: PLACED_STATUSES } };
+    const [recent, count] = await Promise.all([
+      this.orders
+        .find(placed, { number: 1, status: 1, placedAt: 1, items: 1, totals: 1, shippingAddress: 1 })
+        .sort({ placedAt: -1 })
+        .limit(4)
+        .lean(),
+      this.orders.countDocuments(placed),
+    ]);
+    const name =
+      `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() ||
+      recent[0]?.shippingAddress?.name?.trim() ||
+      (user.addresses ?? []).find((a) => a.isDefault)?.name?.trim() ||
+      user.addresses?.[0]?.name?.trim() ||
+      "—";
+    return {
+      id: user._id.toString(),
+      name,
+      phone: user.phone ?? null,
+      email: user.email ?? null,
+      joinedAt: user.createdAt,
+      orders: count,
+      recentOrders: recent.map((o) => ({
+        id: o._id.toString(),
+        number: o.number,
+        status: o.status,
+        placedAt: o.placedAt ?? null,
+        pieces: (o.items ?? []).reduce((n, l) => n + l.qty, 0),
+        itemsLabel: (o.items ?? []).map((l) => `${l.qty} × ${l.name}`).join(", "),
+        ...(isSuper(by) ? { totalPaise: o.totals?.total ?? 0 } : {}),
+      })),
     };
   }
 

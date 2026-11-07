@@ -7,6 +7,7 @@ import { OrderDoc, OrderDocSchema } from "../orders/order.schema";
 import { PaymentDoc, PaymentDocSchema } from "../payments/payment.schema";
 import { Coupon, CouponSchema } from "../pricing/coupon.schema";
 import { ReviewDoc, ReviewDocSchema } from "../reviews/review.schema";
+import { MeModule } from "../users/me.module";
 import { User, UserSchema } from "../users/user.schema";
 import { AdminAuthController, AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
@@ -62,6 +63,7 @@ export class StaffModule {}
       { name: StaffApplication.name, schema: StaffApplicationSchema },
       { name: Staff.name, schema: StaffSchema },
     ]),
+    MeModule,
   ],
   controllers: [AdminAuthController, AdminController],
   providers: [

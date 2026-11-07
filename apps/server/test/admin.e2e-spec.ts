@@ -1,8 +1,10 @@
 import type { TestingModule } from "@nestjs/testing";
+import { Types } from "mongoose";
 import { briefSku } from "@eswear/shared";
 import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import { StaffService } from "../src/modules/admin/staff.service";
 import { InventoryItem } from "../src/modules/catalog/inventory.schema";
+import { OrderDoc } from "../src/modules/orders/order.schema";
 import { User } from "../src/modules/users/user.schema";
 import { MockPaymentProvider } from "../src/modules/payments/mock.provider";
 import { model, seed } from "./support/catalog";
@@ -396,6 +398,45 @@ describe("admin portal", () => {
     }
     await ops.post(`/admin/orders/${orderId}/refund`, { amountPaise: 100, reason: "test" }).expect(403);
     await ops.post("/admin/staff", { email: "x@eswear.test", name: "X", role: "super_admin" }).expect(403);
+  });
+
+  it("customer pop-up: details and the latest four orders; only a super admin can delete the account", async () => {
+    const ops = await login("ops@eswear.test", pw.admin);
+    const owner = await login("owner@eswear.test", pw.super);
+    const buyer = await signedInClient(t, "adm-delete-me@example.com");
+    await buyer.post("/cart/items", { purchaseType: "single", picks: [BLK] }).expect(201);
+    await placeOrder(
+      buyer,
+      checkoutBody({
+        paymentMethod: "cod",
+        contact: { email: "adm-delete-me@example.com", phone: "9876500011" },
+      }),
+    ).expect(201);
+
+    const id = String(buyer.userId);
+    const seen = (await ops.get(`/admin/customers/${id}`).expect(200)).body;
+    expect(seen).toMatchObject({ email: "adm-delete-me@example.com", orders: expect.any(Number) });
+    expect(seen.recentOrders.length).toBeLessThanOrEqual(4);
+    expect(seen.recentOrders[0]).not.toHaveProperty("totalPaise");
+    expect((await owner.get(`/admin/customers/${id}`).expect(200)).body.recentOrders[0]).toHaveProperty(
+      "totalPaise",
+    );
+
+    await ops.delete(`/admin/customers/${id}`).expect(403);
+    // A COD order still to be shipped blocks deletion.
+    const blocked = await owner.delete(`/admin/customers/${id}`).expect(409);
+    expect(blocked.body.code).toBe("ACCOUNT_DELETE_BLOCKED");
+
+    await model<OrderDoc>(t.moduleRef, OrderDoc.name).updateMany(
+      { userId: new Types.ObjectId(id) },
+      { $set: { status: "delivered" } },
+    );
+    await owner.delete(`/admin/customers/${id}`).expect(204);
+    await ops.get(`/admin/customers/${id}`).expect(404);
+    const list = (await ops.get("/admin/customers?q=adm-delete-me").expect(200)).body;
+    expect(list.total).toBe(0);
+    const audit = (await owner.get("/admin/audit").expect(200)).body.items;
+    expect(audit[0]).toMatchObject({ action: "customer.deleted", target: id });
   });
 
   it("admin: adjusts stock (audited) and hides/restores/deletes reviews", async () => {

@@ -152,14 +152,15 @@ export class PrivacyService {
   /**
    * Deletes the account: personal data erased, orders and invoices kept for
    * tax with the contact details masked. Refused while an order is on its way
-   * or a return is open. Running it again is a no-op.
+   * or a return is open. Running it again is a no-op. `byStaff`: a super admin
+   * removing the account from the admin portal (no customer password needed).
    */
-  async delete(userId: string, password: string | undefined): Promise<void> {
+  async delete(userId: string, password: string | undefined, byStaff = false): Promise<void> {
     const uid = new Types.ObjectId(userId);
     const user = await this.col("users").findOne({ _id: uid });
     if (!user || user.deletedAt) return;
 
-    if (user.passwordHash) {
+    if (user.passwordHash && !byStaff) {
       const ok = password ? await verifyPassword(password, user.passwordHash as string) : false;
       if (!ok) {
         throw new AppException(
@@ -175,13 +176,17 @@ export class PrivacyService {
     if (await this.col("orders").countDocuments({ userId: uid, status: { $in: IN_PROGRESS_ORDERS } })) {
       throw blocked(
         "order_in_progress",
-        "You have an order on its way. You can delete your account once it's delivered.",
+        byStaff
+          ? "This customer has an order on its way. Delete the account once it's delivered or cancelled."
+          : "You have an order on its way. You can delete your account once it's delivered.",
       );
     }
     if (await this.col("returns").countDocuments({ userId: uid, status: { $in: OPEN_RETURNS } })) {
       throw blocked(
         "return_open",
-        "You have an open return. You can delete your account once it's refunded.",
+        byStaff
+          ? "This customer has an open return. Delete the account once it's refunded or rejected."
+          : "You have an open return. You can delete your account once it's refunded.",
       );
     }
 
