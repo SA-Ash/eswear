@@ -3,6 +3,7 @@ import { briefSku } from "@eswear/shared";
 import { MemoryInbox } from "../src/modules/notifications/providers/dev.providers";
 import { StaffService } from "../src/modules/admin/staff.service";
 import { InventoryItem } from "../src/modules/catalog/inventory.schema";
+import { User } from "../src/modules/users/user.schema";
 import { MockPaymentProvider } from "../src/modules/payments/mock.provider";
 import { model, seed } from "./support/catalog";
 import { captured, checkoutBody, placeOrder, razorpayWebhook } from "./support/checkout";
@@ -364,6 +365,25 @@ describe("admin portal", () => {
 
     const customers = (await ops.get("/admin/customers").expect(200)).body;
     expect(customers.items[0]).not.toHaveProperty("spentPaise");
+
+    // Phone sign-ups have no name on the profile: checkout fills it from the delivery name.
+    const nameless = await signedInClient(t, "adm-noname@example.com");
+    const users = model<User>(t.moduleRef, User.name);
+    await users.updateOne({ _id: nameless.userId }, { $unset: { firstName: 1, lastName: 1 } });
+    await nameless.post("/cart/items", { purchaseType: "single", picks: [BLK] }).expect(201);
+    await placeOrder(
+      nameless,
+      checkoutBody({
+        paymentMethod: "cod",
+        contact: { email: "adm-noname@example.com", phone: "9876543210" },
+      }),
+    ).expect(201);
+    expect(await users.findById(nameless.userId).lean()).toMatchObject({
+      firstName: "Marcus",
+      lastName: "Kade",
+    });
+    const found = (await ops.get("/admin/customers?q=Kade").expect(200)).body;
+    expect(found.items.map((c: { name: string }) => c.name)).toContain("Marcus Kade");
 
     for (const path of [
       "/admin/finance",

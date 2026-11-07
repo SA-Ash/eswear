@@ -108,6 +108,8 @@ export class CheckoutService {
     }
 
     const address = await this.resolveAddress(userId, req);
+    // The name is required at checkout; phone sign-ups have none on the profile yet.
+    await this.users.fillNameIfMissing(userId, address.name);
     const options = await this.shipping.deliveryOptions(userId, address.pin);
     const option = options.options.find((o) => o.method === req.delivery);
     if (!options.serviceable || !option) {

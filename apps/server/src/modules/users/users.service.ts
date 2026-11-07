@@ -111,6 +111,19 @@ export class UsersService {
     return this.update(userId, { $set, $unset });
   }
 
+  /**
+   * Phone sign-ups have no name until they check out: take it from the delivery
+   * address ("Ravi Kumar" → Ravi / Kumar). Never overwrites a name already set.
+   */
+  async fillNameIfMissing(userId: string, fullName: string): Promise<void> {
+    const [first, ...rest] = fullName.trim().split(/\s+/);
+    if (!first) return;
+    await this.users.updateOne(
+      { _id: userId, $or: [{ firstName: { $exists: false } }, { firstName: "" }, { firstName: null }] },
+      { $set: { firstName: first, ...(rest.length ? { lastName: rest.join(" ") } : {}) } },
+    );
+  }
+
   /** A verified email / mobile number added to the account (checkout contact OTP). Taken by someone else → 409. */
   async setVerifiedContact(userId: string, kind: "email" | "phone", value: string): Promise<UserRecord> {
     try {

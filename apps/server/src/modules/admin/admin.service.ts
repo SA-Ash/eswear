@@ -254,12 +254,13 @@ export class AdminService {
         { firstName: re },
         { lastName: re },
         { email: re },
+        { "addresses.name": re },
         ...(digits.length >= 4 ? [{ phone: new RegExp(escapeRe(digits.slice(-10))) }] : []),
       ];
     }
     const [users, total] = await Promise.all([
       this.users
-        .find(filter, { firstName: 1, lastName: 1, phone: 1, email: 1, createdAt: 1 })
+        .find(filter, { firstName: 1, lastName: 1, phone: 1, email: 1, createdAt: 1, addresses: 1 })
         .sort({ createdAt: -1 })
         .skip((q.page - 1) * q.pageSize)
         .limit(q.pageSize)
@@ -271,11 +272,15 @@ export class AdminService {
       orders: number;
       spent: number;
       last: Date;
+      name: string | null;
     }>([
       { $match: { userId: { $in: users.map((u) => u._id) }, status: { $in: PLACED_STATUSES } } },
+      { $sort: { placedAt: -1 } },
       {
         $group: {
           _id: "$userId",
+          // Name on the latest order (required at checkout): for profiles without one.
+          name: { $first: "$shippingAddress.name" },
           orders: { $sum: 1 },
           spent: { $sum: { $subtract: ["$totals.total", { $ifNull: ["$totals.refunded", 0] }] } },
           last: { $max: "$placedAt" },
@@ -288,7 +293,12 @@ export class AdminService {
         const s = byUser.get(u._id.toString());
         return {
           id: u._id.toString(),
-          name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || "—",
+          name:
+            `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() ||
+            s?.name?.trim() ||
+            (u.addresses ?? []).find((a) => a.isDefault)?.name?.trim() ||
+            u.addresses?.[0]?.name?.trim() ||
+            "—",
           phone: u.phone ?? null,
           email: u.email ?? null,
           joinedAt: u.createdAt,
