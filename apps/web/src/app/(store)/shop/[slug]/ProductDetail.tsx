@@ -14,6 +14,8 @@ import {
   galleryFor,
   getColor,
   getStyleByInseam,
+  packColorNames,
+  packColorsFor,
   type ColorId,
   type Size,
   type LiveProduct,
@@ -65,6 +67,9 @@ export default function ProductDetail({ style, product }: { style: Style; produc
   const [plan, setPlan] = useState<Plan>(
     REFILL_ENABLED && params.get("plan") === "refill" ? "refill" : "one-time",
   );
+  // 3-pack: one pair of each colour in the chosen size (the swatches then only change the photos).
+  const [pack, setPack] = useState<"single" | "3-pack">(params.get("pack") === "3-pack" ? "3-pack" : "single");
+  const isPack = pack === "3-pack";
   const [added, setAdded] = useState(false);
   const wishlist = useWishlist();
   const rating = useReviewSummary(style.slug);
@@ -75,9 +80,16 @@ export default function ProductDetail({ style, product }: { style: Style; produc
   const sizes = useSizes(style.slug);
   const prices = usePrices(style.slug);
   const badge = saleBadge(prices);
-  const stock = getStock(colorId, size);
+  const packColors = packColorsFor(style.slug);
+  // For a 3-pack, a size is only as available as its scarcest colour.
+  const stockFor = (s: Size) => {
+    if (!isPack) return getStock(colorId, s);
+    const all = packColors.map((c) => getStock(c, s));
+    return all.find((x) => x.status === "out") ?? all.find((x) => x.status === "low") ?? all[0]!;
+  };
+  const stock = stockFor(size);
   const soldOut = stock.status === "out";
-  const price = plan === "refill" ? prices.refill1 : prices.single;
+  const price = isPack ? prices.pack3 : plan === "refill" ? prices.refill1 : prices.single;
   const saved = wishlist.some(
     (w) => w.slug === style.slug && w.color === colorId && w.size === size,
   );
@@ -87,7 +99,7 @@ export default function ProductDetail({ style, product }: { style: Style; produc
     next.set("color", id);
     router.replace(`${pathname}?${next}`, { scroll: false });
     // Keep the chosen size only if it's available in the new color
-    if (getStock(id, size).status === "out") setSize("M");
+    if (!isPack && getStock(id, size).status === "out") setSize("M");
     setAdded(false);
   }
 
@@ -112,7 +124,8 @@ export default function ProductDetail({ style, product }: { style: Style; produc
     playCart();
     // Show "Added" at once; undo it if the cart refuses (e.g. sold out meanwhile).
     setAdded(true);
-    void addToCart(cartLineFor(style.slug, colorId, size, plan === "refill" ? "refill" : "single")).then(
+    const kind = isPack ? "3-pack" : plan === "refill" ? "refill" : "single";
+    void addToCart(cartLineFor(style.slug, colorId, size, kind)).then(
       (ok) => !ok && setAdded(false),
     );
   }
@@ -149,8 +162,50 @@ export default function ProductDetail({ style, product }: { style: Style; produc
         <p className="mt-6 text-[14px] leading-relaxed text-ink/80">{style.description}</p>
 
         {/* Color */}
+        {/* How many: one pair, or a 3-pack with one pair of each colour. */}
+        <div role="group" aria-label="Pack" className="mt-6 grid grid-cols-2 gap-2">
+          {(
+            [
+              ["single", "1 pair", prices.single, "Choose your colour"],
+              ["3-pack", "3-pack", prices.pack3, `One of each colour · extra ${prices.planPercent.pack3}% off`],
+            ] as const
+          ).map(([id, label, amount, hint]) => (
+            <button
+              key={id}
+              aria-pressed={pack === id}
+              onClick={() => {
+                setPack(id);
+                setAdded(false);
+                if (id === "3-pack") setPlan("one-time");
+              }}
+              className={`border px-4 py-3 text-left text-xs transition-colors ${
+                pack === id ? "border-ink bg-ink text-white" : "border-line hover:border-ink"
+              }`}
+            >
+              <span className="flex justify-between gap-2">
+                <span>{label}</span>
+                <span>{formatPrice(amount)}</span>
+              </span>
+              <span className={`mt-1 block text-[11px] ${pack === id ? "text-white/70" : "text-muted"}`}>{hint}</span>
+            </button>
+          ))}
+        </div>
+        {isPack && (
+          <p className="mt-2 text-[11px] text-muted">
+            Don&apos;t want one of the colours? Choose 1 pair and add just the ones you like.
+          </p>
+        )}
+
         <p className="mt-6 text-xs">
-          <span className="text-muted">Color:</span> {color.name}
+          {isPack ? (
+            <>
+              <span className="text-muted">In the pack:</span> {packColorNames(style.slug)}
+            </>
+          ) : (
+            <>
+              <span className="text-muted">Color:</span> {color.name}
+            </>
+          )}
         </p>
         <div className="mt-3 flex gap-3">
           {COLORS.map((c) => (
@@ -179,7 +234,7 @@ export default function ProductDetail({ style, product }: { style: Style; produc
                 key={i}
                 href={`/shop/${target.slug}?color=${colorId}&size=${size}${
                   plan === "refill" ? "&plan=refill" : ""
-                }`}
+                }${isPack ? "&pack=3-pack" : ""}`}
                 replace
                 scroll={false}
                 aria-current={active ? "true" : undefined}
@@ -198,7 +253,7 @@ export default function ProductDetail({ style, product }: { style: Style; produc
           <span className="text-muted">Size</span>
           <SizeGuide
             selected={size}
-            isAvailable={(s) => getStock(colorId, s).status !== "out"}
+            isAvailable={(s) => stockFor(s).status !== "out"}
             onSelect={(s) => {
               setSize(s);
               setAdded(false);
@@ -207,7 +262,7 @@ export default function ProductDetail({ style, product }: { style: Style; produc
         </div>
         <div className="mt-3 grid grid-cols-5 gap-2">
           {sizes.map((s) => {
-            const out = getStock(colorId, s).status === "out";
+            const out = stockFor(s).status === "out";
             return (
               <button
                 key={s}
@@ -231,7 +286,7 @@ export default function ProductDetail({ style, product }: { style: Style; produc
         )}
 
         {/* Purchase type: one-time vs Refill Plan. Refill is switched off for now (lib/features.ts). */}
-        {REFILL_ENABLED && (
+        {REFILL_ENABLED && !isPack && (
           <fieldset className="mt-7 border border-line">
             <legend className="sr-only">Purchase type</legend>
             <label className="flex cursor-pointer items-center gap-3 px-4 py-4 text-xs">

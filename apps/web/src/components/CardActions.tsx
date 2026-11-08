@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { cartLineFor, getColor, getStyle, type ColorId, type Pack, type Size } from "@/lib/catalog";
+import { cartLineFor, getColor, getStyle, packColorsFor, type ColorId, type Pack, type Size } from "@/lib/catalog";
 import { useStock } from "@/lib/live";
 import { addToCart, setCartQty, toggleWishlist, useCart, useWishlist } from "@/lib/store";
 import { AnimatedHeart, DashingCart, Ripple, useReplay } from "./ActionIcons";
@@ -41,7 +41,8 @@ export default function CardActions({
   }, [dashing]);
 
   const style = getStyle(slug)!;
-  const colorName = getColor(color)!.name;
+  const isPack = pack === "3-pack";
+  const colorName = isPack ? "3-pack" : getColor(color)!.name;
   const line = cartLineFor(slug, color, size, pack);
   const serverQty = items.find((i) => i.id === line.id)?.qty ?? 0;
   const qty = shownQty ?? serverQty;
@@ -49,7 +50,8 @@ export default function CardActions({
     cartQty.current = serverQty;
   }, [serverQty]);
   const saved = wishlist.some((w) => w.slug === slug && w.color === color && w.size === size);
-  const soldOut = useStock(slug)(color, size).status === "out";
+  const stockOf = useStock(slug);
+  const soldOut = (isPack ? packColorsFor(slug) : [color]).some((c) => stockOf(c, size).status === "out");
   const showStepper = qty > 0 && !dashing;
 
   function save() {
@@ -92,16 +94,19 @@ export default function CardActions({
 
   return (
     <div className="absolute right-3 top-3 z-10 flex gap-2">
-      <button
-        type="button"
-        onClick={save}
-        aria-pressed={saved}
-        aria-label={`${saved ? "Remove" : "Save"} ${style.name}, ${colorName}, size ${size} ${saved ? "from" : "to"} wishlist`}
-        className={`${pill} relative w-9 justify-center transition-colors hover:bg-white`}
-      >
-        <Ripple play={heartPlay} round />
-        <AnimatedHeart filled={saved} play={heartPlay} size={15} />
-      </button>
+      {/* The wishlist holds single pairs: no heart on a 3-pack. */}
+      {!isPack && (
+        <button
+          type="button"
+          onClick={save}
+          aria-pressed={saved}
+          aria-label={`${saved ? "Remove" : "Save"} ${style.name}, ${colorName}, size ${size} ${saved ? "from" : "to"} wishlist`}
+          className={`${pill} relative w-9 justify-center transition-colors hover:bg-white`}
+        >
+          <Ripple play={heartPlay} round />
+          <AnimatedHeart filled={saved} play={heartPlay} size={15} />
+        </button>
+      )}
 
       <div
         className={`${pill} overflow-hidden transition-[width] duration-300 ease-out ${

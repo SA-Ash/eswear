@@ -137,6 +137,18 @@ export const colorsFor = (slug: string) => {
   return p ? ALL_COLORS.filter((c) => p.colors.some((x) => x.id === c.id)) : COLORS;
 };
 
+/** A 3-pack is one pair of each of these colours (the product's first three), all in one size. */
+export const packColorsFor = (slug: string): ColorId[] =>
+  colorsFor(slug)
+    .slice(0, 3)
+    .map((c) => c.id);
+
+/** "Black, Graphite, Navy". */
+export const packColorNames = (slug: string) =>
+  packColorsFor(slug)
+    .map((c) => getColor(c)!.name)
+    .join(", ");
+
 /** The SKU for a style / colour / size: the product's own when live, else the built-in scheme. */
 export function skuFor(slug: string, color: ColorId, size: Size): string {
   const live = LIVE.get(slug)?.skus[`${color}/${size}`];
@@ -308,7 +320,15 @@ export function cartLineFor(
     variant: { slug, color, size },
   };
   if (pack === "3-pack") {
-    return { ...base, id: `${slug}-3pack/${color}/${size}`, title: `${style.name} · 3-pack`, discount: "3-pack" };
+    // One of each colour: `color` only picks which photo goes with the line.
+    return {
+      ...base,
+      id: `${slug}-3pack/${size}`,
+      title: `${style.name} · 3-pack`,
+      detail: `${packColorNames(slug)} · ${style.inseam}" · ${size}`,
+      href: `/shop/${slug}?pack=3-pack&size=${size}`,
+      discount: "3-pack",
+    };
   }
   if (pack === "refill") {
     return {

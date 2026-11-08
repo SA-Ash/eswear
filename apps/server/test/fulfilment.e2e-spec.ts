@@ -107,7 +107,11 @@ describe("T13 fulfilment & order history", () => {
 
   it("lists and shows orders; other people's are 404", async () => {
     const c = await shopper();
-    const o = await paidOrder(c, "list@example.com", [BLK, BLK, BLK]);
+    const o = await paidOrder(c, "list@example.com", [
+      BLK,
+      briefSku(5, "graphite", "M"),
+      briefSku(5, "navy", "M"),
+    ]);
     const list = await c.get("/me/orders").expect(200);
     expect(list.body).toMatchObject({ page: 1, total: 1 });
     expect(list.body.items[0]).toMatchObject({
@@ -116,7 +120,7 @@ describe("T13 fulfilment & order history", () => {
       type: "one_time",
       status: "processing",
       itemCount: 3,
-      summary: 'Shielded Boxer Brief · 3-pack · Black · 5" · M',
+      summary: 'Shielded Boxer Brief · 3-pack · Black, Graphite, Navy · 5" · M',
     });
     expect((await c.get("/me/orders?type=refill").expect(200)).body.total).toBe(0);
 

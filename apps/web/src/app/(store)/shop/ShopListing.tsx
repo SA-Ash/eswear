@@ -13,6 +13,8 @@ import {
   SIZES,
   getColor,
   getStyle,
+  packColorNames,
+  packColorsFor,
   photoFor,
   type Pack,
   type Size,
@@ -20,7 +22,7 @@ import {
 
 const PACKS: { id: Pack; label: string; detail: string; badge?: string }[] = [
   { id: "single", label: "Single", detail: "1 piece" },
-  { id: "3-pack", label: "3-pack", detail: "3 pieces · extra 10% off", badge: "Best value" },
+  { id: "3-pack", label: "3-pack", detail: "One of each colour · extra 10% off", badge: "Best value" },
   // Refill Plan: switched off for now (lib/features.ts).
   ...(REFILL_ENABLED
     ? [{ id: "refill" as const, label: "Refill Plan", detail: "Fresh pieces on a schedule · 15% off" }]
@@ -88,6 +90,19 @@ export default function ShopListing() {
     products = [...products].sort((a, b) => (a.style.inseam - b.style.inseam) * dir);
   }
 
+  const isPack = pack === "3-pack";
+  // A 3-pack is one of each colour: one card per style, and the colour filter doesn't apply.
+  const packs = [...new Set(POPULARITY.map(([slug]) => slug))]
+    .map((slug) => getStyle(slug)!)
+    .filter(
+      (s) =>
+        (!inseams.length || inseams.includes(String(s.inseam))) &&
+        (!query ||
+          query
+            .split(/\s+/)
+            .every((w) => `${s.name} 3-pack ${packColorNames(s.slug)} ${s.inseam}" inseam`.toLowerCase().includes(w))),
+    );
+
   const pricesFor = useStylePrices();
   const hasFilters = inseams.length || colors.length || sizes.length || query;
 
@@ -147,6 +162,15 @@ export default function ShopListing() {
           );
         })}
       </div>
+      {isPack && (
+        <p className="mt-3 text-xs text-muted md:max-w-2xl">
+          Every 3-pack has one pair of each colour. Don&apos;t want one of them?{" "}
+          <button onClick={() => update("pack", null)} className="link-underline text-ink">
+            Pick singles
+          </button>{" "}
+          and add just the colours you like.
+        </p>
+      )}
 
       <div className="mt-6 grid gap-10 md:grid-cols-[200px_1fr] lg:gap-8">
         <aside className="space-y-8 border-t border-ink/70 pt-4">
@@ -169,27 +193,30 @@ export default function ShopListing() {
             </div>
           )}
 
-          <div>
-            <p className="eyebrow !text-muted">Color</p>
-            <div className="mt-3 flex gap-2">
-              {COLORS.map((c) => {
-                const active = colors.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    aria-label={c.name}
-                    aria-pressed={active}
-                    title={c.name}
-                    onClick={() => toggle("color", colors, c.id)}
-                    className={`h-5 w-5 rounded-full ring-offset-2 ring-offset-bg transition ${
-                      active ? "ring-1 ring-ink" : "hover:ring-1 hover:ring-line"
-                    }`}
-                    style={{ background: c.hex }}
-                  />
-                );
-              })}
+          {/* A 3-pack has every colour: no colour filter. */}
+          {!isPack && (
+            <div>
+              <p className="eyebrow !text-muted">Color</p>
+              <div className="mt-3 flex gap-2">
+                {COLORS.map((c) => {
+                  const active = colors.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      aria-label={c.name}
+                      aria-pressed={active}
+                      title={c.name}
+                      onClick={() => toggle("color", colors, c.id)}
+                      className={`h-5 w-5 rounded-full ring-offset-2 ring-offset-bg transition ${
+                        active ? "ring-1 ring-ink" : "hover:ring-1 hover:ring-line"
+                      }`}
+                      style={{ background: c.hex }}
+                    />
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <p className="eyebrow !text-muted">Size</p>
@@ -220,8 +247,39 @@ export default function ShopListing() {
         </aside>
 
         <div>
-          {products.length === 0 ? (
+          {(isPack ? packs.length === 0 : products.length === 0) ? (
             <p className="py-20 text-center text-sm text-muted">Nothing matches those filters.</p>
+          ) : isPack ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3">
+              {packs.map((style) => {
+                const label = cardPrice(pricesFor(style.slug), pack);
+                const colorIds = packColorsFor(style.slug);
+                const q = new URLSearchParams({ pack: "3-pack" });
+                if (sizes.length === 1) q.set("size", sizes[0]);
+                return (
+                  <ProductCard
+                    key={`${style.slug}-3pack`}
+                    href={`/shop/${style.slug}?${q}`}
+                    name={`${style.name} · 3-pack`}
+                    meta={`${packColorNames(style.slug)} · one of each`}
+                    price={label.price}
+                    mrp={label.mrp}
+                    badge={label.badge}
+                    imageLabel={`${style.name} 3-pack: ${packColorNames(style.slug)}`}
+                    imageSrc="/products/packaging.jpg"
+                    extra={<CardSizes slug={style.slug} color={colorIds[0]!} colors={colorIds} />}
+                    actions={
+                      <CardActions
+                        slug={style.slug}
+                        color={colorIds[0]!}
+                        size={sizes.length === 1 ? (sizes[0] as Size) : undefined}
+                        pack={pack}
+                      />
+                    }
+                  />
+                );
+              })}
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3">
               {products.map(({ style, color }) => {

@@ -297,7 +297,19 @@ export class CartService {
   /** Prices the line alone: throws for unknown/discontinued SKUs and wrong shapes. Returns its product id. */
   private async validateShape(purchaseType: PurchaseType, picks: string[], qty: number): Promise<string> {
     const q = await this.pricing.quote({ lines: [{ purchaseType, picks, qty }] });
-    return q.lines[0]!.productId;
+    const line = q.lines[0]!;
+    // A 3-pack is one pair of each colour in one size; anything else is bought as singles.
+    if (purchaseType === "pack3") {
+      const colors = new Set(line.picks.map((p) => p.color));
+      const sizes = new Set(line.picks.map((p) => p.size));
+      if (colors.size !== line.picks.length || sizes.size !== 1) {
+        const message = "A 3-pack has one pair of each colour, all in one size";
+        throw new AppException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, message, {
+          picks: message,
+        });
+      }
+    }
+    return line.productId;
   }
 
   /** Soft check (checkout makes the real reservation): the cart can't ask for more than is available. */

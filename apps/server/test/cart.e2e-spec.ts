@@ -110,6 +110,12 @@ describe("T10 cart & wishlist", () => {
 
     it("rejects bad shapes, unknown SKUs and frequencies on one-time items", async () => {
       await c.post("/cart/items", { purchaseType: "pack3", picks: [BLK] }).expect(400);
+      // A 3-pack is one of each colour in one size.
+      await c.post("/cart/items", { purchaseType: "pack3", picks: [BLK, BLK, BLK] }).expect(400);
+      await c.post("/cart/items", { purchaseType: "pack3", picks: [BLK, GRA, GRA] }).expect(400);
+      await c
+        .post("/cart/items", { purchaseType: "pack3", picks: [BLK, GRA, briefSku(5, "navy", "L")] })
+        .expect(400);
       await c.post("/cart/items", { purchaseType: "refill", picks: [WASH_BAG_SKU] }).expect(400);
       await c.post("/cart/items", { purchaseType: "single", picks: ["SBB-5-RED-M"] }).expect(400);
       await c
@@ -135,23 +141,31 @@ describe("T10 cart & wishlist", () => {
       const u = await newUser();
       const sku = briefSku(7, "navy", "S");
       await setStock(t.moduleRef, sku, 4);
-      await u.post("/cart/items", { purchaseType: "pack3", picks: [sku, sku, sku] }).expect(201);
+      await u
+        .post("/cart/items", {
+          purchaseType: "pack3",
+          picks: [briefSku(7, "black", "S"), briefSku(7, "graphite", "S"), sku],
+        })
+        .expect(201);
       const tooMany = await u
-        .post("/cart/items", { purchaseType: "single", picks: [sku], qty: 2 })
+        .post("/cart/items", { purchaseType: "single", picks: [sku], qty: 4 })
         .expect(409);
       expect(tooMany.body).toMatchObject({ code: "OUT_OF_STOCK", fields: { [sku]: "Only 4 left" } });
+      await u.post("/cart/items", { purchaseType: "single", picks: [sku], qty: 2 }).expect(201);
       await u.post("/cart/items", { purchaseType: "single", picks: [OUT] }).expect(409);
 
       // Stock drops after it was added: the cart shows a warning instead of failing.
       await setStock(t.moduleRef, sku, 2);
       const { body } = await u.get("/cart").expect(200);
-      expect(body.warnings).toEqual([
-        expect.objectContaining({
+      // Both lines (the 3-pack and the singles) ask for Navy S.
+      expect(body.warnings).toHaveLength(2);
+      for (const w of body.warnings) {
+        expect(w).toMatchObject({
           sku,
           code: "low_stock",
           message: "Only 2 left of Shielded Long Brief Navy S",
-        }),
-      ]);
+        });
+      }
     });
 
     it("leaves discontinued items out of the quote with a warning", async () => {
@@ -223,19 +237,19 @@ describe("T10 cart & wishlist", () => {
 
     it("moves a cart item to the wishlist and back with add-all-to-cart (skipping out-of-stock)", async () => {
       const u = await newUser();
-      const pack = await u.post("/cart/items", { purchaseType: "pack3", picks: [BLK, GRA, GRA] }).expect(201);
+      const pack = await u.post("/cart/items", { purchaseType: "pack3", picks: [BLK, GRA, NVY] }).expect(201);
       const moved = await u.post(`/cart/items/${pack.body.items[0].id}/move-to-wishlist`).expect(200);
       expect(moved.body.items).toHaveLength(0);
       await u.post("/me/wishlist", { sku: OUT }).expect(201);
       const list = (await u.get("/me/wishlist")).body.items;
-      expect(list.map((i: { sku: string }) => i.sku).sort()).toEqual([BLK, GRA, OUT].sort());
+      expect(list.map((i: { sku: string }) => i.sku).sort()).toEqual([BLK, GRA, NVY, OUT].sort());
 
       const res = await u.post("/me/wishlist/add-all-to-cart").expect(200);
-      expect(res.body.added).toHaveLength(2);
+      expect(res.body.added).toHaveLength(3);
       expect(res.body.skipped).toEqual([
         { id: list.find((i: { sku: string }) => i.sku === OUT).id, reason: "out_of_stock" },
       ]);
-      expect(res.body.cartCount).toBe(2);
+      expect(res.body.cartCount).toBe(3);
       const cart = (await u.get("/cart")).body;
       expect(
         cart.items.map((i: { purchaseType: string; picks: string[] }) => [i.purchaseType, i.picks[0]]).sort(),
@@ -243,6 +257,7 @@ describe("T10 cart & wishlist", () => {
         [
           ["single", BLK],
           ["single", GRA],
+          ["single", NVY],
         ].sort(),
       );
     });

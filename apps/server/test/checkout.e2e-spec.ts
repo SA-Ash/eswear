@@ -22,6 +22,8 @@ import {
 import { type Client, signedInClient } from "./support/users";
 
 const BLK = briefSku(5, "black", "M");
+const GRA = briefSku(5, "graphite", "M");
+const NVY = briefSku(5, "navy", "M");
 /** Paid orders move on to `processing` as soon as T13 books the shipment. */
 const PAID = ["paid", "processing"];
 const rupees = (p: number) => p / 100;
@@ -229,7 +231,7 @@ describe("T12 checkout & payments", () => {
 
   it("COD is confirmed straight away with the ₹49 fee; the coupon is redeemed", async () => {
     const c = await shopper();
-    await fill(c, [BLK, BLK, BLK], "pack3");
+    await fill(c, [BLK, GRA, NVY], "pack3");
     await c.post("/cart/coupon", { code: "SHIELD10" }).expect(200);
     const res = await placeOrder(c, checkoutBody({ paymentMethod: "cod", delivery: "express" })).expect(201);
     // 2,427 − 10% (243) = 2,184 + Express 99 + COD 49

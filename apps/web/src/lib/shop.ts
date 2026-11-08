@@ -13,7 +13,7 @@ import {
 } from "@eswear/shared";
 import { errorMessage, toApiError } from "./api/client";
 import { addressesApi, cartApi, catalogApi, wishlistApi } from "./api/shop";
-import { WASH_BAG, skuFor, type CartLine, type ColorId, type Size } from "./catalog";
+import { WASH_BAG, packColorsFor, skuFor, type CartLine, type ColorId, type Size } from "./catalog";
 import { clearCheckoutDraft } from "./checkout-draft";
 import { invalidateLiveCatalog } from "./live";
 import { changePlan, refillApi, useCachedRefillPlan } from "./refill";
@@ -68,6 +68,14 @@ function lineIdFor(line: QuoteLine, serverId?: string): string {
   if (line.slug === "wash-bag") return WASH_BAG.id;
   const [first] = line.picks;
   const uniform = line.picks.every((p) => p.sku === first!.sku);
+  // A 3-pack: one of each colour in one size.
+  if (
+    line.purchaseType === "pack3" &&
+    new Set(line.picks.map((p) => p.color)).size === line.picks.length &&
+    line.picks.every((p) => p.size === first!.size)
+  ) {
+    return `${line.slug}-3pack/${first!.size}`;
+  }
   if (!uniform) return `mixed:${serverId ?? line.picks.map((p) => p.sku).join("+")}`;
   const { color, size } = first!;
   if (line.purchaseType === "pack3") return `${line.slug}-3pack/${color}/${size}`;
@@ -82,13 +90,18 @@ function toCartItem(line: QuoteLine, meta: { serverId?: string; refillFrequencyM
   const rupees = (p: number) => p / 100;
   const frequency = meta.refillFrequencyMonths ?? 4;
   const isBag = line.slug === "wash-bag";
+  const id = lineIdFor(line, meta.serverId);
   return {
-    id: lineIdFor(line, meta.serverId),
+    id,
     serverId: meta.serverId,
     title: line.title,
     detail: isBag ? WASH_BAG.detail : line.detail,
     note: line.purchaseType === "refill" ? `Refill Plan · every ${frequency} months` : undefined,
-    href: isBag ? undefined : `/shop/${line.slug}?color=${first.color}`,
+    href: isBag
+      ? undefined
+      : id === `${line.slug}-3pack/${first.size}`
+        ? `/shop/${line.slug}?pack=3-pack&size=${first.size}`
+        : `/shop/${line.slug}?color=${first.color}`,
     unitPrice: rupees(line.unit.price),
     mrp: rupees(line.unit.mrp),
     saleOff: rupees(line.unit.saleOff),
@@ -172,6 +185,7 @@ function purchaseOf(
   const sku = skuFor(v.slug, v.color, v.size);
   const threePairs = item.id.includes("-3pack");
   const purchaseType: PurchaseType = item.discount === "refill" ? "refill" : item.discount === "3-pack" ? "pack3" : "single";
+  if (purchaseType === "pack3") return { purchaseType, picks: packColorsFor(v.slug).map((c) => skuFor(v.slug, c, v.size)) };
   return { purchaseType, picks: threePairs ? [sku, sku, sku] : [sku] };
 }
 
